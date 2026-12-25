@@ -45,7 +45,10 @@ jobs:
               -e SPRING_DATA_REDIS_HOST=redis -e SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:19092 \
               -e JWT_SECRET -e SERVER_PORT=8081 --entrypoint java cloudpilot-core-backend:dev ${2:-} -jar app.jar >/dev/null
             for _ in $(seq 180); do
-              docker logs "$1" 2>&1 | grep 'Started BackendApplication' | sed "s/^.*Started/$1: Started/" && break
+              if docker logs "$1" 2>&1 | grep -q 'Started BackendApplication'; then
+                echo "MEASURED $1: $(docker logs "$1" 2>&1 | grep -o 'Started BackendApplication.*')"
+                break
+              fi
               sleep 2
             done
             docker rm -f "$1" >/dev/null
