@@ -102,13 +102,15 @@ passed "Audit Service stopped" "The project saves, and its audit entry appears a
 
 new_tenant; create_project "Before the database stopped"
 docker stop cloudpilot-postgres >/dev/null
-[ "$(call GET /actuator/health/readiness || true)" != 200 ] || fail "Core says it is ready without its database"
-expect 200 GET /actuator/health/liveness
+# Without a login, as Kubernetes calls them
+[ "$(TOKEN='' call GET /actuator/health/readiness || true)" != 200 ] || fail "Core says it is ready without its database"
+TOKEN='' expect 200 GET /actuator/health/liveness
+[ "$(call GET /api/projects)" = 500 ] || fail "Core should answer with an error, not hang, without its database"
 docker start cloudpilot-postgres >/dev/null; healthy cloudpilot-postgres
 answers 200 GET /api/projects
 create_project "After the database returned"
 audited "Before the database stopped"; audited "After the database returned"
-passed "PostgreSQL stopped" "Core reports it is not ready, then recovers without a restart, with nothing lost"
+passed "PostgreSQL stopped" "Core reports it is not ready and answers with errors instead of hanging, then recovers without a restart, with nothing lost"
 
 docker stop cloudpilot-kafka >/dev/null
 new_tenant; create_project "Before the crash"
