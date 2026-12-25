@@ -47,11 +47,20 @@ class ApiTestClient {
         return send("GET", path, null);
     }
 
-    JsonNode usage() throws IOException, InterruptedException {
-        return JSON.readTree(require(200, get("/api/tenants/current/subscription")).body());
+    JsonNode json(String path) throws IOException, InterruptedException {
+        return JSON.readTree(require(200, get(path)).body());
     }
 
-    private HttpResponse<String> send(String method, String path, Object body)
+    /** Creates something and returns its id. */
+    long create(String path, Object body) throws IOException, InterruptedException {
+        return JSON.readTree(require(201, send("POST", path, body)).body()).get("id").asLong();
+    }
+
+    JsonNode usage() throws IOException, InterruptedException {
+        return json("/api/tenants/current/subscription");
+    }
+
+    HttpResponse<String> send(String method, String path, Object body)
             throws IOException, InterruptedException {
 
         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(baseUrl + path))
