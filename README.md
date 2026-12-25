@@ -4,7 +4,9 @@ CloudPilot is a multi-tenant SaaS operations platform for teams that need to pla
 
 ## Deployment Status
 
-CloudPilot is not currently live on AWS. The temporary AWS EKS deployment was destroyed after validation to prevent ongoing infrastructure charges. The former public URL is therefore unavailable until the infrastructure is provisioned and the application is redeployed again.
+A demo runs on free hosting: [cloudpilot-demo.netlify.app](https://cloudpilot-demo.netlify.app). It has no Kafka or Audit Service, so its Activity page stays empty.
+
+The AWS EKS deployment was temporary. It was destroyed after validation to avoid ongoing charges, and its old public URL no longer works.
 
 The repository still contains the Docker, Kubernetes, Terraform, and GitHub Actions foundations for a future deployment. No AWS resources are created automatically by cloning this repository.
 
@@ -18,7 +20,7 @@ The repository still contains the Docker, Kubernetes, Terraform, and GitHub Acti
 - **Observability:** Inspect Prometheus metrics, Grafana dashboards, and OpenTelemetry traces through Tempo.
 - **Noisy-neighbor signals:** Identify disproportionate tenant workload without throttling or changing tenant traffic.
 - **Multi-tenant security:** Derive tenant context from the authenticated server-side principal and enforce permissions at the API boundary.
-- **Deployment options:** Run locally with Docker Compose or deploy with the included Kubernetes and Terraform foundations. The current live environment runs on AWS EKS.
+- **Deployment options:** Run locally with Docker Compose or deploy with the included Kubernetes and Terraform foundations.
 
 ## How the application is used
 
@@ -63,11 +65,17 @@ The frontend sends `/api` requests to the Core Backend. Core owns business opera
 Create a local `.env` file in the repository root:
 
 ```env
-POSTGRES_PASSWORD=change-me
-JWT_SECRET=change-me
+POSTGRES_PASSWORD=choose-a-password
+JWT_SECRET=output-of-the-command-below
 ```
 
-Use strong local values for both variables. Never commit `.env`.
+`JWT_SECRET` must be at least 32 random bytes in Base64. Core refuses to start without it:
+
+```bash
+openssl rand -base64 48
+```
+
+Never commit `.env`.
 
 Start the full environment:
 
@@ -161,7 +169,7 @@ The Kubernetes configuration exposes these local endpoints:
 
 The provisioned **CloudPilot Overview** Grafana dashboard includes request rates and errors, latency, JVM and CPU data, database pools, audit processing, Kafka health and consumer lag, Redis fallback activity, and aggregate tenant workload indicators. Prometheus metrics intentionally do not contain tenant IDs as labels.
 
-Core and Audit expose:
+Core keeps its metrics endpoints closed unless `METRICS_PUBLIC=true`, which the Kubernetes manifests set because Prometheus scrapes it inside the cluster. Core and Audit expose:
 
 ```text
 /actuator/health
@@ -193,6 +201,10 @@ Tenant identity is derived from the authenticated server-side context. Client-pr
 
 Noisy-neighbor detection is observation-only. It tracks request pressure, latency pressure, error rate, and recent activity to classify workload as `NORMAL`, `ELEVATED`, or `NOISY_CANDIDATE`. It does not throttle, reject, downgrade, or terminate tenant traffic.
 
+Rate limiting is separate. Each tenant gets a token bucket in Redis, shared by every Core instance: 120 requests at once and 600 a minute by default. Beyond that, requests get `429 Too Many Requests` with a `Retry-After` header. Change it with `RATE_LIMIT_BURST` and `RATE_LIMIT_PER_MINUTE`, or turn it off with `RATE_LIMIT_ENABLED=false`.
+
+Plan limits hold under simultaneous requests: the tenant row is locked while projects, members or owners are counted.
+
 An OWNER can inspect the current tenant assessment with:
 
 ```text
@@ -203,10 +215,12 @@ The detector state is pod-local and resets when Core restarts. A multi-replica p
 
 ## Reliability notes
 
-- Redis failures fall back to PostgreSQL for subscription usage.
-- Audit Service outages do not stop Core business operations; Kafka retains events for later consumption when available.
-- Kafka publication and database writes have a documented dual-write gap. A transactional outbox remains a future reliability improvement.
-- Current readiness checks are closer to liveness checks than full dependency-aware readiness checks.
+- If Redis is down, plan usage is read from PostgreSQL and requests are not rate limited.
+- Each event is saved in the same transaction as its change (a transactional outbox) and sent to Kafka afterwards. If Kafka is down, events wait in PostgreSQL and go out in order when it returns.
+- An event can be sent twice, for example after a crash. The Audit Service records each event ID once.
+- If the audit database is down, the Audit Service waits for it. A message that can never be saved goes to `cloudpilot.events.dlt`, so the events behind it are still recorded.
+- Readiness checks cover the database. Liveness checks only cover the process.
+- `scripts/failure-drill.sh` breaks six parts of the running system one at a time and checks the result. It runs in CI on every pull request. See [failure drill](docs/failure-drill.md).
 - Local monitoring is not internet-facing by default.
 
 ## Development
@@ -250,14 +264,16 @@ npm run build
 npm run lint
 ```
 
-Build the Core Backend artifact:
+Test and build the Core Backend. The tests need PostgreSQL and Redis:
 
 ```bash
+docker run -d --name cp-test-db -p 5432:5432 -e POSTGRES_PASSWORD=cloudpilot -e POSTGRES_DB=cloudpilot_db postgres:16-alpine
+docker run -d --name cp-test-redis -p 6379:6379 redis:7-alpine
 cd backend
-./mvnw clean package -Dmaven.test.skip=true
+./mvnw clean verify -Dcloudpilot.redis.integration=true
 ```
 
-On Windows, use `mvnw.cmd`. The production Docker build skips test compilation because the current Core test sources contain unrelated compilation issues; the command above is not a passing test-suite result.
+The Audit Service tests need a PostgreSQL database named `cloudpilot_audit_db` and its password in `AUDIT_DB_PASSWORD`. Kafka runs inside the tests. On Windows, use `mvnw.cmd`. CI runs both suites on every pull request.
 
 The main project directories are:
 

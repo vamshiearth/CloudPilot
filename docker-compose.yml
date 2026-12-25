@@ -183,7 +183,7 @@ services:
       SPRING_DATA_REDIS_PORT: 6379
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       AUDIT_SERVICE_BASE_URL: http://audit-service:8082
-      JWT_SECRET: ${JWT_SECRET}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env, see .env.example}
 
     ports:
       - "8081:8081"

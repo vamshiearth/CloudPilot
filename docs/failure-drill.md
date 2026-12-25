@@ -1,0 +1,23 @@
+# Failure drill
+
+`scripts/failure-drill.sh` starts from the full Docker Compose system, breaks one part at a time and checks what a user would notice. Containers are really stopped or killed.
+
+| # | What is broken | What must still be true |
+| --- | --- | --- |
+| 1 | Redis stopped | Projects save, and plan usage is read from PostgreSQL |
+| 2 | Kafka stopped | The project saves, and its audit entry appears once Kafka is back |
+| 3 | Audit Service stopped | The project saves, and its audit entry appears after the restart |
+| 4 | Core killed with an event still waiting | The event is sent after the restart |
+| 5 | Unreadable message in the stream | It is set aside, and the next event is still recorded |
+| 6 | Same event delivered twice | It is recorded once |
+
+Run it yourself:
+
+```bash
+docker compose up -d --build --wait
+scripts/failure-drill.sh
+```
+
+The [CloudPilot Failure Drill](../../../actions/workflows/failure-drill.yml) workflow runs it on every pull request and puts the results table on the run's summary page.
+
+The drill uses one instance of each service on one machine. It does not cover losing a database, a network split between regions, or several failures at once.
