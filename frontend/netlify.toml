@@ -1,0 +1,20 @@
+# Settings for the demo site on Netlify. Build from the frontend directory.
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# The browser calls /api on this site, and Netlify passes it to the Core service.
+[[redirects]]
+  from = "/api/*"
+  to = "https://cloudpilot-core.onrender.com/api/:splat"
+  status = 200
+  force = true
+
+# Every other address is handled by the app itself.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
