@@ -57,6 +57,31 @@ jobs:
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
 
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: cloudpilot_db
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: cloudpilot
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d cloudpilot_db"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+
     defaults:
       run:
         working-directory: backend
@@ -72,8 +97,8 @@ jobs:
           java-version: "21"
           cache: maven
 
-      - name: Build Core
-        run: ./mvnw clean package -Dmaven.test.skip=true
+      - name: Test and Build Core
+        run: ./mvnw -B -ntp clean verify
 
   audit-service:
     name: Audit Service
