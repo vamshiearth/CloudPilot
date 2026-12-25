@@ -103,6 +103,21 @@ class AuditEventsIntegrationTests {
         verify(auditEventService, atLeast(7)).hasAlreadyProcessed(any());
     }
 
+    @Test
+    void anOrganizationSeesOnlyItsOwnHistory() {
+        UUID own = UUID.randomUUID();
+        UUID other = UUID.randomUUID();
+
+        send("42", event(own));
+        send("43", event(other).replace("\"tenantId\":" + TENANT, "\"tenantId\":43"));
+
+        waitUntil(() -> audit.existsByEventId(other));
+        assertEquals(2, audit.count());
+        assertEquals(1, auditEventService.getTenantEvents(TENANT, 0, 20).totalElements());
+        assertEquals(1, auditEventService.getTenantEvents(43L, 0, 20).totalElements());
+        assertEquals(0, auditEventService.getTenantEvents(44L, 0, 20).totalElements());
+    }
+
     private void send(String key, String value) {
         kafka.send("cloudpilot.events", key, value).join();
     }
