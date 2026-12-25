@@ -23,6 +23,7 @@ import java.util.List;
 @Service
 public class TenantMemberService {
 
+    private final TenantRepository tenantRepository;
     private final TenantMembershipRepository membershipRepository;
     private final RoleRepository roleRepository;
     private final SubscriptionFeatureService subscriptionFeatureService;
@@ -30,12 +31,14 @@ public class TenantMemberService {
         private final CloudPilotEventProducer eventProducer;
 
     public TenantMemberService(
+            TenantRepository tenantRepository,
             TenantMembershipRepository membershipRepository,
             RoleRepository roleRepository,
             SubscriptionFeatureService subscriptionFeatureService,
             SubscriptionUsageCacheService subscriptionUsageCacheService,
             CloudPilotEventProducer eventProducer) {
 
+        this.tenantRepository = tenantRepository;
         this.membershipRepository = membershipRepository;
         this.roleRepository = roleRepository;
         this.subscriptionFeatureService = subscriptionFeatureService;
@@ -47,6 +50,8 @@ public class TenantMemberService {
     @PreAuthorize("hasAuthority('USER_REMOVE')")
     public void removeMember(Long membershipId, AuthenticatedUser currentUser) {
         Long tenantId = currentUser.tenantId();
+        // Two owners removing each other at once must not leave the tenant without one.
+        tenantRepository.lockById(tenantId);
         TenantMembership membership = membershipRepository
                 .findByIdAndTenant_Id(membershipId, tenantId)
                 .filter(member -> "ACTIVE".equals(member.getStatus()))
@@ -125,6 +130,7 @@ public class TenantMemberService {
                 tenantId,
                 SubscriptionFeatureName.ADVANCED_RBAC
         );
+        tenantRepository.lockById(tenantId);
 
         TenantMembership membership = membershipRepository
                 .findByIdAndTenant_Id(membershipId, tenantId)

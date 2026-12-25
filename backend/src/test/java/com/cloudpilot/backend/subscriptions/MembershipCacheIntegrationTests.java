@@ -3,6 +3,7 @@ package com.cloudpilot.backend.subscriptions;
 import com.cloudpilot.backend.auth.AuthenticatedUser;
 import com.cloudpilot.backend.auth.JwtAuthenticationFilter;
 import com.cloudpilot.backend.auth.JwtService;
+import com.cloudpilot.backend.events.CloudPilotEventProducer;
 import com.cloudpilot.backend.observability.TenantWorkloadTracker;
 import com.cloudpilot.backend.projects.ProjectRepository;
 import com.cloudpilot.backend.rbac.Role;
@@ -35,6 +36,7 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.transaction.support.AbstractPlatformTransactionManager;
 import org.springframework.transaction.support.DefaultTransactionStatus;
 import org.springframework.transaction.support.TransactionOperations;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -199,7 +201,11 @@ class MembershipCacheIntegrationTests {
                 new CreateInvitationRequest(employee.getEmail(), "MEMBER"), currentUser));
         assertEquals(original, cacheService.get(tenantId));
         // A successful save may still fail at commit; the queued eviction must then be discarded.
-        doAnswer(call -> call.getArgument(0)).when(invitations).save(any());
+        doAnswer(call -> {
+            TenantInvitation invitation = call.getArgument(0);
+            invitation.setId(1L);
+            return invitation;
+        }).when(invitations).save(any());
         transactions.failCommit = true;
         assertThrows(TransactionSystemException.class, () -> invitationService.createInvitation(
                 new CreateInvitationRequest(employee.getEmail(), "MEMBER"), currentUser));
@@ -353,6 +359,10 @@ class MembershipCacheIntegrationTests {
             if (failCommit) throw new TransactionSystemException("Commit failed");
         }
         @Override protected void doRollback(DefaultTransactionStatus status) {}
+        @Override protected boolean isExistingTransaction(Object transaction) {
+            return TransactionSynchronizationManager.isActualTransactionActive();
+        }
+        @Override protected void doSetRollbackOnly(DefaultTransactionStatus status) {}
     }
 
     @TestConfiguration(proxyBeanMethods = false)
@@ -370,6 +380,7 @@ class MembershipCacheIntegrationTests {
         @Bean SubscriptionLimitService limits() { return mock(SubscriptionLimitService.class); }
         @Bean SubscriptionFeatureService features() { return mock(SubscriptionFeatureService.class); }
         @Bean SubscriptionPlanRepository plans() { return mock(SubscriptionPlanRepository.class); }
+        @Bean CloudPilotEventProducer eventProducer() { return mock(CloudPilotEventProducer.class); }
         @Bean PasswordEncoder encoder() { return new BCryptPasswordEncoder(4); }
         @Bean TestTransactionManager transactionManager() {
             TestTransactionManager manager = new TestTransactionManager();

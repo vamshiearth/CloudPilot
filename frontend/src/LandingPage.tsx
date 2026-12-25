@@ -795,14 +795,14 @@ function LandingPage({ onSignIn, onGetStarted }: LandingPageProps) {
               <div className="lp-arch-row">
                 <div className="lp-arch-node lp-arch-node-core">
                   <strong>Core API</strong>
-                  <small>Sessions · memberships</small>
+                  <small>Plan usage · rate limits</small>
                 </div>
                 <span className="lp-arch-arrow">
                   <ArrowRight size={16} aria-hidden="true" />
                 </span>
                 <div className="lp-arch-node">
                   <strong>Redis 7</strong>
-                  <small>Cache</small>
+                  <small>Cache · counters</small>
                 </div>
                 <span className="lp-arch-arrow">
                   <ArrowRight size={16} aria-hidden="true" />

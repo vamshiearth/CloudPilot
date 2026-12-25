@@ -6,6 +6,7 @@ import InviteAcceptancePage from './InviteAcceptancePage'
 import RegisterPage from './RegisterPage'
 import './App.css'
 import LandingPage from './LandingPage'
+import { readJson, waitForServer, wakeServer, WAKING_MESSAGE } from './api/server'
 
 type User = {
   id: number
@@ -27,7 +28,7 @@ function App() {
     ? decodeURIComponent(inviteMatch[1])
     : null
 
-  const [email, setEmail] = useState('john@example.com')
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login')
   const [showAuth, setShowAuth] = useState(window.location.pathname === '/login')
@@ -39,6 +40,7 @@ function App() {
   const [error, setError] = useState('')
   const [sessionError, setSessionError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [waking, setWaking] = useState(false)
   const [checkingSession, setCheckingSession] = useState(true)
   const [sessionRetry, setSessionRetry] = useState(0)
 
@@ -50,11 +52,13 @@ function App() {
       }
 
       if (!token) {
+        wakeServer()
         setCheckingSession(false)
         return
       }
 
       try {
+        await waitForServer(() => setWaking(true))
         const response = await fetch('/api/auth/me', {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -72,7 +76,7 @@ function App() {
           throw new Error(`Authentication service temporarily unavailable (${response.status})`)
         }
 
-        const userData: User = await response.json()
+        const userData: User = await readJson(response)
         setUser(userData)
         setSessionError('')
       } catch (error) {
@@ -84,6 +88,7 @@ function App() {
         )
         setUser(null)
       } finally {
+        setWaking(false)
         setCheckingSession(false)
       }
     }
@@ -124,6 +129,8 @@ function App() {
     setLoading(true)
 
     try {
+      await waitForServer(() => setWaking(true))
+      setWaking(false)
       const response = await fetch('/api/auth/login', {
         method: 'POST',
         headers: {
@@ -132,7 +139,7 @@ function App() {
         body: JSON.stringify({ email, password }),
       })
 
-      const data = await response.json()
+      const data = await readJson(response)
 
       if (!response.ok) {
         throw new Error(data.message || 'Login failed')
@@ -153,6 +160,7 @@ function App() {
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Something went wrong')
     } finally {
+      setWaking(false)
       setLoading(false)
     }
   }
@@ -167,7 +175,7 @@ function App() {
   if (checkingSession) {
     return (
       <div className="login-page">
-        <p>Loading CloudPilot...</p>
+        <p role="status">{waking ? WAKING_MESSAGE : 'Loading CloudPilot...'}</p>
       </div>
     )
   }
@@ -269,7 +277,9 @@ function App() {
 
           {loginNotice && <p className="success-message">{loginNotice}</p>}
 
-          {error && <p className="error-message">{error}</p>}
+          {waking && <p className="waking-message" role="status">{WAKING_MESSAGE}</p>}
+
+          {error && <p className="error-message" role="alert">{error}</p>}
 
           <button type="submit" disabled={loading}>
             <LogIn size={16} aria-hidden="true" />

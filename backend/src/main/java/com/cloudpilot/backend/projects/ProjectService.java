@@ -15,6 +15,7 @@ import com.cloudpilot.backend.subscriptions.SubscriptionLimitService;
 import com.cloudpilot.backend.subscriptions.SubscriptionUsageCacheService;
 import org.springframework.stereotype.Service;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -44,6 +45,7 @@ public class ProjectService {
         this.eventProducer = eventProducer;
     }
 
+    @Transactional
     @PreAuthorize("hasAuthority('PROJECT_CREATE')")
     public ProjectResponse createProject(
             CreateProjectRequest request,
@@ -127,6 +129,7 @@ public class ProjectService {
     return ProjectResponse.from(updatedProject);
     }
 
+    @Transactional
     @PreAuthorize("hasAuthority('PROJECT_DELETE')")
     public void deleteProject(
             Long id,

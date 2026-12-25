@@ -7,6 +7,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.TransactionSystemException;
+import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionOperations;
 
 import java.util.Optional;
@@ -44,8 +45,8 @@ class SubscriptionManagementServiceTests {
         transactions = mock(TransactionOperations.class);
         eventProducer = mock(CloudPilotEventProducer.class);
         doAnswer(invocation -> {
-            return invocation.<java.util.function.Function<TransactionStatus, ?> >getArgument(0)
-                .apply(mock(TransactionStatus.class));
+            return invocation.<TransactionCallback<?>>getArgument(0)
+                .doInTransaction(mock(TransactionStatus.class));
         }).when(transactions).execute(any());
         service = new SubscriptionManagementService(plans, tenants, usage, cache, transactions, eventProducer);
     }
@@ -61,7 +62,7 @@ class SubscriptionManagementServiceTests {
                 .active(true)
                 .features(Set.of(SubscriptionFeature.builder().name("ADVANCED_RBAC").build()))
                 .build();
-        Tenant tenant = Tenant.builder().id(tenantId).build();
+        Tenant tenant = Tenant.builder().id(tenantId).plan(plan("FREE")).build();
         SubscriptionUsageResponse refreshed = new SubscriptionUsageResponse(
                 "STARTER", "Starter", 3, 20, 2, 0, 2, 10,
                 false, false, Set.of("ADVANCED_RBAC"));
@@ -74,8 +75,9 @@ class SubscriptionManagementServiceTests {
         assertSame(refreshed, result);
         assertSame(starter, tenant.getPlan());
         verify(tenants).save(tenant);
+        verify(eventProducer).publish(any());
         var order = inOrder(transactions, cache, usage);
-        order.verify(transactions).executeWithoutResult(any());
+        order.verify(transactions).execute(any());
         order.verify(cache).evict(tenantId);
         order.verify(usage).getUsage(tenantId);
     }
@@ -97,7 +99,7 @@ class SubscriptionManagementServiceTests {
     void failedSaveKeepsCacheAndSkipsUsageRefresh() {
         Long tenantId = 1L;
         SubscriptionPlan starter = SubscriptionPlan.builder().name("STARTER").active(true).build();
-        Tenant tenant = Tenant.builder().id(tenantId).build();
+        Tenant tenant = Tenant.builder().id(tenantId).plan(plan("FREE")).build();
         when(plans.findByName("STARTER")).thenReturn(Optional.of(starter));
         when(tenants.findOneById(tenantId)).thenReturn(Optional.of(tenant));
         doThrow(new IllegalStateException("Write failed")).when(tenants).save(tenant);
@@ -109,9 +111,27 @@ class SubscriptionManagementServiceTests {
     }
 
     @Test
+    void choosingTheCurrentPlanChangesNothing() {
+        SubscriptionPlan starter = plan("STARTER");
+        when(plans.findByName("STARTER")).thenReturn(Optional.of(starter));
+        when(tenants.findOneById(1L)).thenReturn(
+                Optional.of(Tenant.builder().id(1L).plan(starter).build()));
+
+        service.changePlan(1L, 2L, "STARTER");
+
+        verify(tenants, never()).save(any());
+        verifyNoInteractions(cache, eventProducer);
+        verify(usage).getUsage(1L);
+    }
+
+    private static SubscriptionPlan plan(String name) {
+        return SubscriptionPlan.builder().name(name).active(true).build();
+    }
+
+    @Test
     void failedCommitKeepsCacheAndSkipsUsageRefresh() {
         doThrow(new TransactionSystemException("Commit failed"))
-                .when(transactions).executeWithoutResult(any());
+                .when(transactions).execute(any());
 
         assertThrows(TransactionSystemException.class, () -> service.changePlan(1L, 2L, "STARTER"));
 

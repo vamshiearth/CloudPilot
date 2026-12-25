@@ -32,4 +32,11 @@ spec:
                 --topic cloudpilot.events \
                 --partitions 3 \
                 --replication-factor 1
-              echo "cloudpilot.events is ready."
+              /opt/kafka/bin/kafka-topics.sh \
+                --bootstrap-server kafka:9092 \
+                --create \
+                --if-not-exists \
+                --topic cloudpilot.events.dlt \
+                --partitions 1 \
+                --replication-factor 1
+              echo "Topics are ready."

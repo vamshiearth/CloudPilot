@@ -3,10 +3,12 @@ package com.cloudpilot.backend.config;
 import com.cloudpilot.backend.auth.JwtAuthenticationFilter;
 import com.cloudpilot.backend.exception.CustomAuthenticationEntryPoint;
 import com.cloudpilot.backend.exception.CustomAccessDeniedHandler;
+import com.cloudpilot.backend.ratelimit.TenantRateLimitFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -26,17 +28,24 @@ public class SecurityConfig {
         private final CustomAuthenticationEntryPoint authenticationEntryPoint;
         private final CustomAccessDeniedHandler accessDeniedHandler;
 
+    private final TenantRateLimitFilter tenantRateLimitFilter;
+
     @Value("${cloudpilot.cors.allowed-origins}")
     private String allowedOrigins;
+
+    @Value("${cloudpilot.metrics.public:false}")
+    private boolean metricsPublic;
 
     public SecurityConfig(
                         JwtAuthenticationFilter jwtAuthenticationFilter,
                             CustomAuthenticationEntryPoint authenticationEntryPoint,
-                            CustomAccessDeniedHandler accessDeniedHandler) {
+                            CustomAccessDeniedHandler accessDeniedHandler,
+                            TenantRateLimitFilter tenantRateLimitFilter) {
 
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
                 this.authenticationEntryPoint = authenticationEntryPoint;
                 this.accessDeniedHandler = accessDeniedHandler;
+        this.tenantRateLimitFilter = tenantRateLimitFilter;
     }
 
     @Bean
@@ -62,12 +71,15 @@ public class SecurityConfig {
                                         "/api/auth/login",
                                         "/api/invitations/**",
                                         "/error",
-                                        "/actuator/health",
-                                        "/actuator/metrics",
-                                        "/actuator/metrics/**",
-                                        "/actuator/prometheus"
+                                        "/actuator/health/**"
                                 )
                                 .permitAll()
+
+                                // Open only where the network already keeps outsiders away,
+                                // such as Prometheus inside the cluster.
+                                .requestMatchers("/actuator/**")
+                                .access((authentication, context) ->
+                                        new AuthorizationDecision(metricsPublic))
 
                                 .anyRequest()
                                 .authenticated()
@@ -84,6 +96,11 @@ public class SecurityConfig {
                 .addFilterBefore(
                         jwtAuthenticationFilter,
                         UsernamePasswordAuthenticationFilter.class
+                )
+
+                .addFilterAfter(
+                        tenantRateLimitFilter,
+                        JwtAuthenticationFilter.class
                 );
 
         return http.build();

@@ -2,6 +2,8 @@ package com.cloudpilot.backend.tenants;
 
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
@@ -18,6 +20,9 @@ public interface TenantInvitationRepository
 
         @EntityGraph(attributePaths = {"tenant", "role", "invitedBy"})
         Optional<TenantInvitation> findByToken(String token);
+
+    @Query("select i.tenant.id from TenantInvitation i where i.token = :token")
+    Optional<Long> findTenantIdByToken(@Param("token") String token);
 
     boolean existsByTenant_IdAndEmailAndStatus(
             Long tenantId,

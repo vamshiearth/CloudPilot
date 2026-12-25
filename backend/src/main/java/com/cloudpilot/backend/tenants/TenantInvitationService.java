@@ -163,6 +163,7 @@ public class TenantInvitationService {
             AuthenticatedUser currentUser) {
 
         Long tenantId = currentUser.tenantId();
+        tenantRepository.lockById(tenantId);
         TenantInvitation invitation = invitationRepository
                 .findByIdAndTenant_IdAndStatus(
                         invitationId,
@@ -208,6 +209,10 @@ public class TenantInvitationService {
                         String token,
                         AcceptInvitationRequest request) {
 
+                // Lock before reading, so a second acceptance or a revoke waits its turn.
+                invitationRepository.findTenantIdByToken(token)
+                                .ifPresent(tenantRepository::lockById);
+
                 TenantInvitation invitation = invitationRepository
                                 .findByToken(token)
                                 .orElseThrow(() ->
@@ -241,6 +246,8 @@ public class TenantInvitationService {
                                         "User is already a member of this organization"
                         );
                 }
+
+                subscriptionLimitService.validateMemberAcceptance(tenantId);
 
                 TenantMembership savedMembership =
                         membershipRepository.save(TenantMembership.builder()

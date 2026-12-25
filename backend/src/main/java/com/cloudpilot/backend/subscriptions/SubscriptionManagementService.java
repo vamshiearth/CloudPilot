@@ -55,58 +55,45 @@ public class SubscriptionManagementService {
             String requestedPlan) {
 
         String planName = requestedPlan.trim().toUpperCase();
-        SubscriptionChangedEventData eventData =
-                transactionOperations.execute(status -> {
+
+        boolean changed = Boolean.TRUE.equals(transactionOperations.execute(status -> {
             SubscriptionPlan targetPlan = planRepository
                     .findByName(planName)
                     .filter(SubscriptionPlan::isActive)
-                    .orElseThrow(() ->
-                            new IllegalArgumentException(
-                                    "Active subscription plan not found: " + planName
-                            )
-                    );
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "Active subscription plan not found: " + planName
+                    ));
 
+            tenantRepository.lockById(tenantId);
             Tenant tenant = tenantRepository.findOneById(tenantId)
                     .orElseThrow(() -> new IllegalStateException("Tenant not found"));
 
-                SubscriptionPlan currentPlan = tenant.getPlan();
-                if (currentPlan == null) {
-                throw new IllegalStateException(
-                    "Tenant does not have a subscription plan"
-                );
-                }
+            SubscriptionPlan currentPlan = tenant.getPlan();
+            if (currentPlan == null) {
+                throw new IllegalStateException("Tenant does not have a subscription plan");
+            }
 
-                String previousPlan = currentPlan.getName();
-                String newPlan = targetPlan.getName();
-
-                if (previousPlan.equals(newPlan)) {
-                return null;
-                }
+            String previousPlan = currentPlan.getName();
+            String newPlan = targetPlan.getName();
+            if (previousPlan.equals(newPlan)) {
+                return false;
+            }
 
             tenant.setPlan(targetPlan);
             tenantRepository.save(tenant);
 
-                return new SubscriptionChangedEventData(
-                    previousPlan,
-                    newPlan
-                );
-        });
-
-            if (eventData == null) {
-                return usageService.getUsage(tenantId);
-            }
-
-        cacheService.evict(tenantId);
-
-            CloudPilotEvent event =
-                CloudPilotEvent.create(
+            eventProducer.publish(CloudPilotEvent.create(
                     CloudPilotEventType.SUBSCRIPTION_CHANGED,
                     tenantId,
                     actorUserId,
-                    eventData
-                );
+                    new SubscriptionChangedEventData(previousPlan, newPlan)
+            ));
+            return true;
+        }));
 
-            eventProducer.publish(event);
+        if (changed) {
+            cacheService.evict(tenantId);
+        }
 
         return usageService.getUsage(tenantId);
     }

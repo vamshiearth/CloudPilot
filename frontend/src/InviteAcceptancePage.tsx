@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
+import { readJson, waitForServer } from './api/server'
 import './InviteAcceptancePage.css'
 
 type Invitation = {
@@ -30,10 +31,11 @@ function InviteAcceptancePage({ token }: InviteAcceptancePageProps) {
         setLoading(true)
         setError('')
 
+        await waitForServer()
         const response = await fetch(
           `/api/invitations/${encodeURIComponent(token)}`,
         )
-        const data = await response.json()
+        const data = await readJson(response)
 
         if (!response.ok) {
           throw new Error(data.message || 'Invitation could not be loaded')

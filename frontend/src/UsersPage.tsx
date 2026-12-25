@@ -186,7 +186,8 @@ function UsersPage({ token }: UsersPageProps) {
 
       const result = data as CreateInvitationResponse
       setInvitations((current) => [result.invitation, ...current])
-      setNewInvitationUrl(result.invitationUrl)
+      // The API does not know which address this page is served from.
+      setNewInvitationUrl(window.location.origin + new URL(result.invitationUrl).pathname)
       setInviteEmail('')
       setInviteRole('MEMBER')
     } catch (error) {

@@ -15,6 +15,8 @@ import com.cloudpilot.backend.tenants.Tenant;
 import com.cloudpilot.backend.tenants.TenantInvitationRepository;
 import com.cloudpilot.backend.tenants.TenantMembershipRepository;
 import com.cloudpilot.backend.tenants.TenantRepository;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -295,8 +297,13 @@ class SubscriptionUsageCacheIntegrationTests {
 
     @TestConfiguration(proxyBeanMethods = false)
     @ImportAutoConfiguration(JacksonAutoConfiguration.class)
-    @Import(SubscriptionUsageCacheService.class)
+    @Import({SubscriptionUsageCacheService.class, RedisFallbackMetrics.class})
     static class Config {
+
+        @Bean
+        MeterRegistry meterRegistry() {
+            return new SimpleMeterRegistry();
+        }
 
         @Bean
         LettuceConnectionFactory connectionFactory() {

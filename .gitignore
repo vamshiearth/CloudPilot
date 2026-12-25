@@ -29,4 +29,4 @@ crash.*.log
 *-plan.txt
 
 .terraformrc
-terraform.rc
+terraform.rcfailure-drill-results.md
