@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { ArrowLeft, UserPlus, X } from 'lucide-react'
+import { readJson, waitForServer, WAKING_MESSAGE } from './api/server'
 import './App.css'
 
 type RegisterPageProps = {
@@ -22,6 +23,7 @@ function RegisterPage({
   const [confirmPassword, setConfirmPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [waking, setWaking] = useState(false)
 
   async function handleRegister(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -40,6 +42,8 @@ function RegisterPage({
     setLoading(true)
 
     try {
+      await waitForServer(() => setWaking(true))
+      setWaking(false)
       const response = await fetch('/api/auth/register', {
         method: 'POST',
         headers: {
@@ -54,7 +58,7 @@ function RegisterPage({
         }),
       })
 
-      const data = await response.json()
+      const data = await readJson(response)
 
       if (!response.ok) {
         throw new Error(data.message || 'Registration failed')
@@ -64,6 +68,7 @@ function RegisterPage({
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Something went wrong')
     } finally {
+      setWaking(false)
       setLoading(false)
     }
   }
@@ -156,7 +161,9 @@ function RegisterPage({
             />
           </div>
 
-          {error && <p className="error-message">{error}</p>}
+          {waking && <p className="waking-message" role="status">{WAKING_MESSAGE}</p>}
+
+          {error && <p className="error-message" role="alert">{error}</p>}
 
           <button type="submit" disabled={loading}>
             <UserPlus size={16} aria-hidden="true" />

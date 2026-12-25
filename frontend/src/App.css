@@ -141,6 +141,7 @@ em { color: var(--green); font-style: italic; }
   column-gap: 18px;
 }
 
+.register-form .waking-message,
 .register-form .error-message,
 .register-form > button,
 .register-card .register-text {
@@ -263,6 +264,15 @@ button:hover {
 
 @keyframes modal-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes modal-rise-in { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
+.waking-message {
+  background: #eff6ff;
+  padding: 12px;
+  border-radius: 8px;
+  color: #1e40af;
+  margin-bottom: 16px;
+  font-size: 14px;
+}
 
 .error-message {
   background: #fef2f2;

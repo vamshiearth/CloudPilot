@@ -264,6 +264,14 @@ npm run build
 npm run lint
 ```
 
+Test sign-up and sign-in in a real browser, with the Compose system running:
+
+```bash
+cd frontend
+npx playwright install chromium
+npm run test:e2e
+```
+
 Test and build the Core Backend. The tests need PostgreSQL and Redis:
 
 ```bash
