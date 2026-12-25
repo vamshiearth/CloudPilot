@@ -1,20 +1,14 @@
 # CloudPilot Terraform
 
-Terraform definitions for the planned AWS deployment of CloudPilot.
+Terraform definitions for the AWS deployment of CloudPilot.
 
-## Current mode
+## Status
 
-Infrastructure definition and local validation only.
+These files were used for a temporary EKS deployment in September 2026. It has been destroyed to avoid ongoing charges, so nothing is running on AWS now.
 
-Do not run:
+`terraform apply` creates resources that cost money. Do not run it unless you mean to deploy again.
 
-```text
-terraform apply
-```
-
-until the AWS deployment phase is intentionally resumed.
-
-## Planned infrastructure
+## Infrastructure
 
 - VPC
 - public/private subnets
@@ -29,8 +23,7 @@ until the AWS deployment phase is intentionally resumed.
 
 ## Cost safety
 
-The current Terraform phase is for configuration and validation only.
-AWS resources must not be created yet.
+Nothing is running, so there are no AWS charges. Pull requests only check the format and validate the files.
 
 ## Development environment
 
@@ -49,5 +42,3 @@ Example validation command:
 ```text
 terraform plan -var-file="environments/dev/dev.tfvars"
 ```
-
-Do not run `terraform apply` until the AWS deployment phase is intentionally resumed.
