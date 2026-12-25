@@ -6,6 +6,7 @@
 set -euo pipefail
 
 API=${API:-http://localhost:8081}
+WEB=${WEB:-http://localhost:3000}
 RESULTS=${RESULTS:-failure-drill-results.md}
 BODY=$(mktemp)
 trap 'rm -f "$BODY"' EXIT
@@ -22,6 +23,15 @@ expect() { # status method path [json]
   local want=$1 got; shift
   got=$(call "$@") || fail "$1 $2 did not answer"
   [ "$got" = "$want" ] || fail "$1 $2 returned $got, expected $want"
+}
+
+answers() { # like expect, but keeps trying for a minute
+  local want=$1; shift
+  for _ in $(seq 30); do
+    [ "$(call "$@" || true)" = "$want" ] && return
+    sleep 2
+  done
+  fail "$1 $2 did not recover"
 }
 
 new_tenant() { # a fresh organization for each scenario
@@ -90,13 +100,30 @@ docker start cloudpilot-audit >/dev/null; healthy cloudpilot-audit
 audited "Without Audit Service"
 passed "Audit Service stopped" "The project saves, and its audit entry appears after the restart"
 
+new_tenant; create_project "Before the database stopped"
+docker stop cloudpilot-postgres >/dev/null
+[ "$(call GET /actuator/health/readiness || true)" != 200 ] || fail "Core says it is ready without its database"
+expect 200 GET /actuator/health/liveness
+docker start cloudpilot-postgres >/dev/null; healthy cloudpilot-postgres
+answers 200 GET /api/projects
+create_project "After the database returned"
+audited "Before the database stopped"; audited "After the database returned"
+passed "PostgreSQL stopped" "Core reports it is not ready, then recovers without a restart, with nothing lost"
+
 docker stop cloudpilot-kafka >/dev/null
 new_tenant; create_project "Before the crash"
 docker kill cloudpilot-core >/dev/null
+[ "$(curl -s -m 10 -o /dev/null -w '%{http_code}' "$WEB/")" = 200 ] || fail "the web page needs Core to load"
 docker start cloudpilot-kafka >/dev/null; healthy cloudpilot-kafka
 docker start cloudpilot-core >/dev/null; healthy cloudpilot-core
 audited "Before the crash"
-passed "Core killed with an event still waiting" "The event is sent after the restart"
+passed "Core API killed with an event still waiting" "The web page still loads, and the event is sent after the restart"
+
+docker stop cloudpilot-frontend >/dev/null
+new_tenant; create_project "Without the frontend"
+docker start cloudpilot-frontend >/dev/null; healthy cloudpilot-frontend
+[ "$(curl -s -m 10 -o /dev/null -w '%{http_code}' "$WEB/api/health")" = 200 ] || fail "the frontend cannot reach Core"
+passed "Frontend stopped" "The API keeps working, and the frontend reconnects to it"
 
 new_tenant
 send_raw "$TENANT" 'this is not an event'

@@ -220,7 +220,7 @@ The detector state is pod-local and resets when Core restarts. A multi-replica p
 - An event can be sent twice, for example after a crash. The Audit Service records each event ID once.
 - If the audit database is down, the Audit Service waits for it. A message that can never be saved goes to `cloudpilot.events.dlt`, so the events behind it are still recorded.
 - Readiness checks cover the database. Liveness checks only cover the process.
-- `scripts/failure-drill.sh` breaks six parts of the running system one at a time and checks the result. It runs in CI on every pull request. See [failure drill](docs/failure-drill.md).
+- `scripts/failure-drill.sh` stops each of the six parts of the running system in turn (Redis, Kafka, the Audit Service, PostgreSQL, Core and the frontend), sends two kinds of bad message, and checks the result. It runs in CI on every pull request. See [failure drill](docs/failure-drill.md).
 - Local monitoring is not internet-facing by default.
 
 ## Development
