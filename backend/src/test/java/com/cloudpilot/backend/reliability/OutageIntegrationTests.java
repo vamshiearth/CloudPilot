@@ -33,7 +33,6 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeout;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -88,8 +87,9 @@ class OutageIntegrationTests {
     @Test
     void kafkaDownDoesNotHoldUpStartup() {
         // The same call Spring makes at startup to create missing topics.
+        // At startup the error is logged and Core carries on. Called directly, it is thrown.
         assertTimeout(Duration.ofSeconds(8), () -> {
-            assertFalse(kafkaAdmin.initialize());
+            assertThrows(IllegalStateException.class, kafkaAdmin::initialize);
         });
     }
 
