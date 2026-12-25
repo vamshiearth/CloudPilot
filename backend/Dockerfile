@@ -12,7 +12,8 @@ RUN ./mvnw dependency:go-offline
 
 COPY src/ src/
 
-RUN ./mvnw clean package -Dmaven.test.skip=true
+# CI runs the tests. They need PostgreSQL and Redis, which are not here.
+RUN ./mvnw clean package -DskipTests
 
 # ==================================================
 # OpenTelemetry Java Agent
@@ -31,7 +32,7 @@ FROM eclipse-temurin:21-jre-alpine
 
 RUN apk update \
 	&& apk add --no-cache curl \
-	&& apk upgrade --no-cache libexpat \
+	&& apk upgrade --no-cache \
 	&& rm -rf /var/cache/apk/*
 
 WORKDIR /app

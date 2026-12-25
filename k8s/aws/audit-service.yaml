@@ -83,14 +83,14 @@ spec:
             failureThreshold: 24
           readinessProbe:
             httpGet:
-              path: /api/audit/health
+              path: /actuator/health/readiness
               port: 8082
             periodSeconds: 10
             timeoutSeconds: 3
             failureThreshold: 3
           livenessProbe:
             httpGet:
-              path: /api/audit/health
+              path: /actuator/health/liveness
               port: 8082
             periodSeconds: 20
             timeoutSeconds: 3

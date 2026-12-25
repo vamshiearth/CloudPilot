@@ -14,6 +14,7 @@ RUN ./mvnw dependency:go-offline
 
 COPY src/ src/
 
+# CI runs the tests. They need PostgreSQL, which is not here.
 RUN ./mvnw clean package -DskipTests
 
 # ==================================================
@@ -35,7 +36,7 @@ FROM eclipse-temurin:21-jre-alpine
 
 RUN apk update \
 	&& apk add --no-cache curl \
-	&& apk upgrade --no-cache libexpat \
+	&& apk upgrade --no-cache \
 	&& rm -rf /var/cache/apk/*
 
 WORKDIR /app

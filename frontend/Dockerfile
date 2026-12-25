@@ -10,7 +10,7 @@ FROM nginx:1.31.6-alpine3.24
 
 RUN apk update \
 	&& apk add --no-cache curl \
-	&& apk upgrade --no-cache libexpat \
+	&& apk upgrade --no-cache \
 	&& rm -rf /var/cache/apk/*
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf

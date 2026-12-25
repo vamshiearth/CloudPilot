@@ -3,6 +3,7 @@ package com.cloudpilot.backend.subscriptions;
 import com.cloudpilot.backend.auth.AuthenticatedUser;
 import com.cloudpilot.backend.auth.JwtAuthenticationFilter;
 import com.cloudpilot.backend.auth.JwtService;
+import com.cloudpilot.backend.events.CloudPilotEventProducer;
 import com.cloudpilot.backend.observability.TenantWorkloadTracker;
 import com.cloudpilot.backend.projects.ProjectRepository;
 import com.cloudpilot.backend.rbac.Role;
@@ -370,6 +371,7 @@ class MembershipCacheIntegrationTests {
         @Bean SubscriptionLimitService limits() { return mock(SubscriptionLimitService.class); }
         @Bean SubscriptionFeatureService features() { return mock(SubscriptionFeatureService.class); }
         @Bean SubscriptionPlanRepository plans() { return mock(SubscriptionPlanRepository.class); }
+        @Bean CloudPilotEventProducer eventProducer() { return mock(CloudPilotEventProducer.class); }
         @Bean PasswordEncoder encoder() { return new BCryptPasswordEncoder(4); }
         @Bean TestTransactionManager transactionManager() {
             TestTransactionManager manager = new TestTransactionManager();

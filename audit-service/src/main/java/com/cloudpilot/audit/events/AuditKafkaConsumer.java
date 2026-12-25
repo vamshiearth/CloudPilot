@@ -32,53 +32,39 @@ public class AuditKafkaConsumer {
         Long propagatedTenantId = TenantTelemetry.attachCurrentTenantToSpan();
         log.info("Received propagated tenant context tenantId={}", propagatedTenantId);
 
-        try {
-            CloudPilotEvent event = objectMapper.readValue(record.value(), CloudPilotEvent.class);
-            String expectedKey = event.tenantId().toString();
+        // Anything thrown from here is handled in KafkaErrorHandlingConfig.
+        CloudPilotEvent event = objectMapper.readValue(record.value(), CloudPilotEvent.class);
 
-            if (!expectedKey.equals(record.key())) {
-                log.warn(
-                        "Ignoring Kafka event because tenant key does not match event tenantId. eventId={}, tenantId={}, kafkaKey={}",
-                        event.eventId(),
-                        event.tenantId(),
-                        record.key()
-                );
-                return;
-            }
+        if (!event.tenantId().toString().equals(record.key())) {
+            throw new InvalidAuditEventException(
+                    "Message key does not match the event's tenant. eventId=" + event.eventId()
+            );
+        }
 
-            if (auditEventService.hasAlreadyProcessed(event.eventId())) {
-                log.info(
-                        "Duplicate Kafka event ignored. eventId={}, eventType={}, tenantId={}, partition={}, offset={}",
-                        event.eventId(),
-                        event.eventType(),
-                        event.tenantId(),
-                        record.partition(),
-                        record.offset()
-                );
-                return;
-            }
-
+        if (auditEventService.hasAlreadyProcessed(event.eventId())) {
             log.info(
-                    "Audit event received. eventId={}, eventType={}, tenantId={}, userId={}, key={}, partition={}, offset={}",
+                    "Duplicate Kafka event ignored. eventId={}, eventType={}, tenantId={}, partition={}, offset={}",
                     event.eventId(),
                     event.eventType(),
                     event.tenantId(),
-                    event.userId(),
-                    record.key(),
                     record.partition(),
                     record.offset()
             );
-
-            handleEvent(event);
-        } catch (JacksonException | IllegalArgumentException exception) {
-            log.warn(
-                    "Audit Service ignored invalid Kafka event. key={}, partition={}, offset={}",
-                    record.key(),
-                    record.partition(),
-                    record.offset(),
-                    exception
-            );
+            return;
         }
+
+        log.info(
+                "Audit event received. eventId={}, eventType={}, tenantId={}, userId={}, key={}, partition={}, offset={}",
+                event.eventId(),
+                event.eventType(),
+                event.tenantId(),
+                event.userId(),
+                record.key(),
+                record.partition(),
+                record.offset()
+        );
+
+        handleEvent(event);
     }
 
     private void handleEvent(CloudPilotEvent event) throws JacksonException {

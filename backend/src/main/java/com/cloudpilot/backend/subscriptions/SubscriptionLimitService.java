@@ -31,8 +31,10 @@ public class SubscriptionLimitService {
         this.invitationRepository = invitationRepository;
     }
 
+    /** Locks the tenant first, so two requests cannot both take the last free place. */
     public void validateProjectCreation(Long tenantId) {
 
+        tenantRepository.lockById(tenantId);
         SubscriptionPlan plan = getActivePlan(tenantId);
 
         long currentProjects = projectRepository.countByTenant_Id(tenantId);
@@ -48,8 +50,10 @@ public class SubscriptionLimitService {
         }
     }
 
+    /** Locks the tenant first, so two requests cannot both take the last free place. */
     public void validateMemberInvitation(Long tenantId) {
 
+        tenantRepository.lockById(tenantId);
         SubscriptionPlan plan = getActivePlan(tenantId);
         long activeMembers = membershipRepository
                 .countByTenant_IdAndStatus(tenantId, "ACTIVE");
