@@ -36,27 +36,6 @@ jobs:
       - name: Start the full system
         run: docker compose up -d --build --wait --wait-timeout 300
 
-      - name: Compare startup times on a quarter of a processor
-        run: |
-          start() { # name, java arguments
-            docker run -d --name "$1" --cpus 0.25 --network cloudpilot_default \
-              -e SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/cloudpilot_db \
-              -e SPRING_DATASOURCE_PASSWORD="$POSTGRES_PASSWORD" \
-              -e SPRING_DATA_REDIS_HOST=redis -e SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:19092 \
-              -e JWT_SECRET -e SERVER_PORT=8081 --entrypoint java cloudpilot-core-backend:dev ${2:-} -jar app.jar >/dev/null
-            for _ in $(seq 180); do
-              if docker logs "$1" 2>&1 | grep -q 'Started BackendApplication'; then
-                echo "MEASURED $1: $(docker logs "$1" 2>&1 | grep -o 'Started BackendApplication.*')"
-                break
-              fi
-              sleep 2
-            done
-            docker rm -f "$1" >/dev/null
-          }
-          docker network ls
-          start without-archive
-          start with-archive -XX:SharedArchiveFile=app.jsa
-
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
