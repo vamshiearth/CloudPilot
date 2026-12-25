@@ -74,6 +74,9 @@ type DashboardProps = {
   onLogout: () => void
 }
 
+// Prometheus, Grafana and Kafka are only reachable from the machine that runs them.
+const RUNS_LOCALLY = ['localhost', '127.0.0.1'].includes(window.location.hostname)
+
 function Dashboard({ user, token, onLogout }: DashboardProps) {
   const [activePage, setActivePage] = useState<
     | 'dashboard'
@@ -313,39 +316,41 @@ function Dashboard({ user, token, onLogout }: DashboardProps) {
           )}
         </nav>
 
-        <div className="sidebar-observability">
-          <span className="sidebar-section-label">Observability</span>
-          <a
-            className="observability-link"
-            href="http://localhost:30090"
-            target="_blank"
-            rel="noreferrer"
-            title="Open Prometheus"
-          >
-            <BarChart3 className="nav-icon" size={17} aria-hidden="true" />
-            <span className="nav-label">Prometheus</span>
-          </a>
-          <a
-            className="observability-link"
-            href="http://localhost:30091"
-            target="_blank"
-            rel="noreferrer"
-            title="Open Grafana"
-          >
-            <Activity className="nav-icon" size={17} aria-hidden="true" />
-            <span className="nav-label">Grafana</span>
-          </a>
-          <a
-            className="observability-link"
-            href="http://localhost:9092"
-            target="_blank"
-            rel="noreferrer"
-            title="Open Kafka endpoint"
-          >
-            <RadioTower className="nav-icon" size={17} aria-hidden="true" />
-            <span className="nav-label">Kafka</span>
-          </a>
-        </div>
+        {RUNS_LOCALLY && (
+          <div className="sidebar-observability">
+            <span className="sidebar-section-label">Observability</span>
+            <a
+              className="observability-link"
+              href="http://localhost:30090"
+              target="_blank"
+              rel="noreferrer"
+              title="Open Prometheus"
+            >
+              <BarChart3 className="nav-icon" size={17} aria-hidden="true" />
+              <span className="nav-label">Prometheus</span>
+            </a>
+            <a
+              className="observability-link"
+              href="http://localhost:30091"
+              target="_blank"
+              rel="noreferrer"
+              title="Open Grafana"
+            >
+              <Activity className="nav-icon" size={17} aria-hidden="true" />
+              <span className="nav-label">Grafana</span>
+            </a>
+            <a
+              className="observability-link"
+              href="http://localhost:9092"
+              target="_blank"
+              rel="noreferrer"
+              title="Open Kafka endpoint"
+            >
+              <RadioTower className="nav-icon" size={17} aria-hidden="true" />
+              <span className="nav-label">Kafka</span>
+            </a>
+          </div>
+        )}
 
         <div className="sidebar-bottom">
           <span className="tenant-label">
