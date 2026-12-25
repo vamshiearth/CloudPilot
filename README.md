@@ -4,7 +4,7 @@ CloudPilot is a multi-tenant SaaS operations platform for teams that need to pla
 
 ## Deployment Status
 
-A demo runs on free hosting: [cloudpilot-demo.netlify.app](https://cloudpilot-demo.netlify.app). It has no Kafka or Audit Service, so its Activity page stays empty.
+A demo runs on free hosting: [cloudpilot-demo.netlify.app](https://cloudpilot-demo.netlify.app). It has no Kafka, so its Activity page stays empty.
 
 The AWS EKS deployment was temporary. It was destroyed after validation to avoid ongoing charges, and its old public URL no longer works.
 

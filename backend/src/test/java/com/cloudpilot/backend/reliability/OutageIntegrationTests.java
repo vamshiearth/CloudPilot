@@ -19,6 +19,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.kafka.core.DefaultKafkaProducerFactory;
+import org.springframework.kafka.core.KafkaAdmin;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.test.EmbeddedKafkaKraftBroker;
 import org.springframework.transaction.IllegalTransactionStateException;
@@ -32,7 +33,9 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeout;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -74,9 +77,20 @@ class OutageIntegrationTests {
     @Autowired
     private MeterRegistry metrics;
 
+    @Autowired
+    private KafkaAdmin kafkaAdmin;
+
     @BeforeEach
     void emptyOutbox() {
         jdbc.update("DELETE FROM outbox_events");
+    }
+
+    @Test
+    void kafkaDownDoesNotHoldUpStartup() {
+        // The same call Spring makes at startup to create missing topics.
+        assertTimeout(Duration.ofSeconds(8), () -> {
+            assertFalse(kafkaAdmin.initialize());
+        });
     }
 
     @Test
