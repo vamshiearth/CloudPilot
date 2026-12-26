@@ -76,7 +76,7 @@ jobs:
           cloudflare/seed-demo.sh http://localhost:8081 | tee /tmp/again
           grep -q "projects are already there" /tmp/again
           # Core must make its own users table, not mistake the one in auth for it
-          db=postgresql://cloudpilot_app:ci-only@localhost:5432/postgres
+          db=postgresql://ci_super:ci-only@localhost:5432/postgres
           [ "$(psql "$db" -At -c "SELECT count(*) FROM cloudpilot.users")" = 1 ]
           [ "$(psql "$db" -At -c "SELECT count(*) FROM cloudpilot.tasks")" = 5 ]
           # Rate limits need Redis
