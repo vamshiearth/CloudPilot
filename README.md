@@ -4,7 +4,7 @@ CloudPilot is a multi-tenant SaaS operations platform for teams that need to pla
 
 ## Deployment Status
 
-A demo runs on free hosting: [cloudpilot.vamshiboston.workers.dev](https://cloudpilot.vamshiboston.workers.dev), with a second copy at [cloudpilot-demo.netlify.app](https://cloudpilot-demo.netlify.app).
+A demo runs on free hosting: [cloudpilot.vamshiboston.workers.dev](https://cloudpilot.vamshiboston.workers.dev). The older address, cloudpilot-demo.netlify.app, forwards there.
 
 - **The front page needs no server.** It tells the story of the app, then lets you use it with made-up companies and switch off the parts it runs on. Behind the app is a small stand-in for the server ([frontend/src/demo](frontend/src/demo)) that runs in the browser and follows the same rules as the Java services.
 - **Signing in uses the real server.** It has no Kafka, so its Activity page stays empty.
