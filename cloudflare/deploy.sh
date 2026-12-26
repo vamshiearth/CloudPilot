@@ -40,9 +40,13 @@ address="https://$WORKER_NAME.$subdomain.workers.dev"
 
 reply="$(cloudflare "/workers/scripts/$WORKER_NAME/secrets")"
 if [ "$(jq -r .success <<< "$reply")" = true ]; then
-  jq -e 'any(.result[]; .name == "DB_PASSWORD")' <<< "$reply" > /dev/null \
-    || stop "Your account already has another Worker called $WORKER_NAME. Choose a new name in wrangler.jsonc and db/names.env."
-  first=false
+  if jq -e 'any(.result[]; .name == "DB_PASSWORD")' <<< "$reply" > /dev/null; then
+    first=false
+  elif jq -e 'any(.result.bindings[]?; .name == "BACKEND_URL")' <<< "$(cloudflare "/workers/scripts/$WORKER_NAME/settings")" > /dev/null; then
+    first=true # the free version, see wrangler.free.jsonc
+  else
+    stop "Your account already has another Worker called $WORKER_NAME. Choose a new name in wrangler.jsonc and db/names.env."
+  fi
 elif jq -e 'any(.errors[]; .code == 10007)' <<< "$reply" > /dev/null; then
   first=true
 else

@@ -1,0 +1,88 @@
+name: Free version test
+
+# Builds the image that Render builds, and tries it at the size of a free Render service
+# against a database set up like Supabase. Render deploys by itself, so this only tests.
+on:
+  push:
+    branches: [cloudflare]
+    paths: [backend/**, database/**, cloudflare/**, .github/workflows/free-test.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Try the Render image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ci_super
+          POSTGRES_DB: postgres
+          POSTGRES_PASSWORD: ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci_super -d postgres"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the image
+        run: docker build -t api:free -f cloudflare/render/Dockerfile .
+
+      - name: Set up a database like Supabase
+        run: |
+          psql postgresql://ci_super:ci-only@localhost:5432/postgres -v ON_ERROR_STOP=1 -q <<'SQL'
+          CREATE ROLE postgres LOGIN CREATEROLE CREATEDB PASSWORD 'ci-only';
+          ALTER DATABASE postgres OWNER TO postgres;
+          CREATE SCHEMA auth;
+          CREATE TABLE auth.users (id uuid PRIMARY KEY, email text);
+          CREATE SCHEMA extensions;
+          GRANT USAGE, CREATE ON SCHEMA extensions TO postgres;
+          CREATE EXTENSION pgcrypto SCHEMA extensions;
+          SQL
+
+      - name: Start it twice, the second time with the database already set up
+        run: |
+          start() {
+            docker run -d --name api --network host --cpus 0.1 --memory 512m \
+              -e PORT=8081 -e DB_SSLMODE=disable \
+              -e SUPABASE_DB_URL=postgresql://postgres:ci-only@localhost:5432/postgres \
+              -e JWT_SECRET="$(openssl rand -base64 32)" \
+              api:free
+            begin=$SECONDS
+            until curl -fsS -o /dev/null http://localhost:8081/api/health 2> /dev/null; do
+              [ "$(docker inspect -f '{{.State.Running}}' api)" = true ] || { echo 'The container stopped'; exit 1; }
+              [ $((SECONDS - begin)) -lt 400 ] || { echo 'Not ready after 400 seconds'; exit 1; }
+              sleep 1
+            done
+            echo "$1: ready after $((SECONDS - begin)) seconds" | tee -a "$GITHUB_STEP_SUMMARY"
+          }
+          start 'First start'
+          docker rm -f api
+          start 'Next start'
+
+      - name: Try it
+        run: |
+          cloudflare/seed-demo.sh http://localhost:8081
+          cloudflare/seed-demo.sh http://localhost:8081 | tee /tmp/again
+          grep -q "projects are already there" /tmp/again
+          # Core must make its own users table, not mistake the one in auth for it
+          db=postgresql://cloudpilot_app:ci-only@localhost:5432/postgres
+          [ "$(psql "$db" -At -c "SELECT count(*) FROM cloudpilot.users")" = 1 ]
+          [ "$(psql "$db" -At -c "SELECT count(*) FROM cloudpilot.tasks")" = 5 ]
+          # Rate limits need Redis
+          [ "$(docker exec api redis-cli dbsize)" -gt 0 ]
+          docker stats --no-stream --format 'Memory: {{.MemUsage}}' api | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Show the container log
+        if: failure()
+        run: docker logs --tail 200 api || true

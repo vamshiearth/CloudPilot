@@ -1,0 +1,61 @@
+# The free version: the Java backends of all three projects, on Render's free plan.
+# Render -> New -> Blueprint -> this repository, branch "cloudflare". See cloudflare/README.md.
+services:
+  - type: web
+    name: cloudpilot-free-api
+    runtime: docker
+    plan: free
+    region: virginia
+    repo: https://github.com/vamshiearth/CloudPilot
+    branch: cloudflare
+    dockerfilePath: ./cloudflare/render/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    buildFilter:
+      paths: [backend/**, cloudflare/db/**, cloudflare/render/**]
+    envVars:
+      # Supabase -> Connect -> Session pooler, with the password filled in
+      - key: SUPABASE_DB_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+
+  - type: web
+    name: dealflow-free-api
+    runtime: docker
+    plan: free
+    region: virginia
+    repo: https://github.com/vamshiearth/DealFlow
+    branch: cloudflare
+    dockerfilePath: ./cloudflare/render/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    buildFilter:
+      paths: [backend/**, database/**, cloudflare/db/**, cloudflare/render/**]
+    envVars:
+      # Supabase -> Connect -> Session pooler, with the password filled in
+      - key: SUPABASE_DB_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      # Your choice. The demo users sign in with it.
+      - key: DEMO_PASSWORD
+        sync: false
+
+  - type: web
+    name: pr-review-agent-free-api
+    runtime: docker
+    plan: free
+    region: virginia
+    repo: https://github.com/vamshiearth/pr-review-agent
+    branch: cloudflare
+    dockerfilePath: ./cloudflare/render/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    buildFilter:
+      paths: [backend/**, cloudflare/db/**, cloudflare/render/**]
+    envVars:
+      # Supabase -> Connect -> Session pooler, with the password filled in
+      - key: SUPABASE_DB_URL
+        sync: false
+

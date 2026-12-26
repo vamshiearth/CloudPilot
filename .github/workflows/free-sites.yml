@@ -1,0 +1,66 @@
+name: Free sites
+
+# Deploys the free version of all three projects to Cloudflare. The backends are on Render,
+# set up by render.yaml, which deploys them by itself. This lives in one repository so the
+# Cloudflare secrets are only needed once. Run it again after changing a website in any of the three.
+on:
+  push:
+    branches: [cloudflare]
+    paths: [frontend/**, cloudflare/**, .github/workflows/free-sites.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: free-sites
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: ${{ matrix.repo }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        repo: [CloudPilot, DealFlow, pr-review-agent]
+
+    steps:
+      - name: Look for the secrets
+        id: secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo 'ready=true' >> "$GITHUB_OUTPUT"
+          else
+            echo '::notice title=Not deployed::Add the repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID, then run this again.'
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.secrets.outputs.ready == 'true'
+        with:
+          repository: vamshiearth/${{ matrix.repo }}
+          ref: cloudflare
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        if: steps.secrets.outputs.ready == 'true'
+        with:
+          node-version: '22'
+
+      - name: Build
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          (cd frontend && npm ci && npm run build)
+          (cd cloudflare && npm ci && npm run check)
+
+      - name: Deploy
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          APP_WEBHOOK_SECRET: ${{ matrix.repo == 'pr-review-agent' && secrets.APP_WEBHOOK_SECRET || '' }}
+        run: cloudflare/deploy-free.sh
