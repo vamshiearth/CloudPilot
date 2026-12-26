@@ -7,18 +7,22 @@ public record PublicInvitationResponse(
         String organizationName,
         String role,
         String status,
-        LocalDateTime expiresAt
+        LocalDateTime expiresAt,
+        /** They sign in with the password they already have. */
+        boolean hasAccount
 ) {
 
     public static PublicInvitationResponse from(
-            TenantInvitation invitation) {
+            TenantInvitation invitation,
+            boolean hasAccount) {
 
         return new PublicInvitationResponse(
                 invitation.getEmail(),
                 invitation.getTenant().getName(),
                 invitation.getRole().getName(),
                 invitation.getStatus(),
-                invitation.getExpiresAt()
+                invitation.getExpiresAt(),
+                hasAccount
         );
     }
 }

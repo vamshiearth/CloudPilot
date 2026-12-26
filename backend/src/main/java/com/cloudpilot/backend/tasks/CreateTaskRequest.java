@@ -2,12 +2,14 @@ package com.cloudpilot.backend.tasks;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 
 import java.time.LocalDateTime;
 
 public record CreateTaskRequest(
 
         @NotBlank
+        @Size(max = 255)
         String title,
 
         String description,
@@ -18,7 +20,9 @@ public record CreateTaskRequest(
         )
         String priority,
 
-        LocalDateTime dueDate
+        LocalDateTime dueDate,
+
+        Long assignedTo
 
 ) {
 }

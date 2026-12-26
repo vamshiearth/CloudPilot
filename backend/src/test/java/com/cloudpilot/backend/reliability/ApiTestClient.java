@@ -18,14 +18,14 @@ class ApiTestClient {
     private static final HttpClient HTTP = HttpClient.newHttpClient();
 
     private final String baseUrl;
+    final String email = "test-" + UUID.randomUUID() + "@example.test";
+    private final String password = UUID.randomUUID().toString();
     private String token;
     long tenantId;
+    long userId;
 
     ApiTestClient(int port) throws IOException, InterruptedException {
         baseUrl = "http://localhost:" + port;
-        String email = "test-" + UUID.randomUUID() + "@example.test";
-        String password = UUID.randomUUID().toString();
-
         require(201, send("POST", "/api/auth/register", Map.of(
                 "email", email,
                 "password", password,
@@ -33,10 +33,33 @@ class ApiTestClient {
                 "lastName", "Owner",
                 "organizationName", "Test " + UUID.randomUUID()
         )));
-        JsonNode login = JSON.readTree(require(200, send("POST", "/api/auth/login",
-                Map.of("email", email, "password", password))).body());
+        signIn();
+    }
+
+    void signIn() throws IOException, InterruptedException {
+        use(send("POST", "/api/auth/login", Map.of("email", email, "password", password)));
+    }
+
+    void switchTo(long company) throws IOException, InterruptedException {
+        use(send("POST", "/api/auth/company", Map.of("tenantId", company)));
+    }
+
+    /** Invites someone who already has an account, and accepts for them. */
+    void bringIn(ApiTestClient person, String role) throws IOException, InterruptedException {
+        String link = JSON.readTree(require(201, send("POST", "/api/tenants/current/invitations",
+                Map.of("email", person.email, "role", role))).body()).get("invitationUrl").asString();
+        String path = "/api/invitations/" + link.substring(link.lastIndexOf('/') + 1);
+        if (!JSON.readTree(require(200, person.get(path)).body()).get("hasAccount").asBoolean()) {
+            throw new AssertionError("The invitation should know this person has an account");
+        }
+        require(204, person.send("POST", path + "/accept", Map.of("password", person.password)));
+    }
+
+    private void use(HttpResponse<String> response) {
+        JsonNode login = JSON.readTree(require(200, response).body());
         token = login.get("token").asString();
         tenantId = login.get("tenantId").asLong();
+        userId = login.get("id").asLong();
     }
 
     HttpResponse<String> createProject(String name) throws IOException, InterruptedException {

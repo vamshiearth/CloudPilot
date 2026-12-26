@@ -3,17 +3,43 @@ package com.cloudpilot.backend.exception;
 import com.cloudpilot.backend.audit.AuditServiceUnavailableException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    /** Without this, Spring answers with the status only and the reason is lost. */
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ApiError> handleResponseStatus(
+            ResponseStatusException exception,
+            HttpServletRequest request) {
+
+        HttpStatusCode code = exception.getStatusCode();
+        HttpStatus status = HttpStatus.resolve(code.value());
+
+        ApiError error = new ApiError(
+                LocalDateTime.now(),
+                code.value(),
+                status == null ? "ERROR" : status.name(),
+                exception.getReason() == null
+                        ? "The request could not be completed"
+                        : exception.getReason(),
+                request.getRequestURI()
+        );
+
+        return ResponseEntity
+                .status(code)
+                .body(error);
+    }
 
         @ExceptionHandler(AuditServiceUnavailableException.class)
         public ResponseEntity<ApiError> handleAuditServiceUnavailable(

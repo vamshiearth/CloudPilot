@@ -1,7 +1,12 @@
 package com.cloudpilot.backend.tenants;
 
 import com.cloudpilot.backend.users.User;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.Comparator;
+import java.util.List;
 
 @Service
 @SuppressWarnings("null")
@@ -15,9 +20,10 @@ public class CurrentTenantService {
         this.membershipRepository = membershipRepository;
     }
 
-    public Tenant getTenantForUser(User user) {
+    /** The companies someone can open, the one they joined last first. */
+    public List<TenantMembership> getActiveMemberships(User user) {
 
-                var activeMemberships = membershipRepository
+        return membershipRepository
                 .findByUserId(user.getId())
                 .stream()
                 .filter(membership ->
@@ -25,23 +31,24 @@ public class CurrentTenantService {
                                 membership.getStatus()
                         )
                 )
+                .sorted(Comparator
+                        .comparing(TenantMembership::getId)
+                        .reversed()
+                )
                 .toList();
+    }
 
-        if (activeMemberships.isEmpty()) {
-            throw new IllegalStateException(
-                    "User does not belong to an active tenant"
-            );
-        }
+    /** Where someone lands when they sign in. They can switch to another company from there. */
+    public Tenant getTenantForUser(User user) {
 
-        if (activeMemberships.size() > 1) {
-            throw new IllegalStateException(
-                    "User belongs to multiple active tenants; tenant selection is required"
-            );
-        }
-
-        return activeMemberships
-                .get(0)
-                .getTenant();
+        return getActiveMemberships(user)
+                .stream()
+                .findFirst()
+                .map(TenantMembership::getTenant)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "You are not in any company at the moment. Ask for a new invitation."
+                ));
     }
 
     public Tenant getTenantForUser(
@@ -60,8 +67,9 @@ public class CurrentTenantService {
                 )
                 .map(TenantMembership::getTenant)
                 .orElseThrow(() ->
-                        new IllegalStateException(
-                                "User does not belong to the requested tenant"
+                        new ResponseStatusException(
+                                HttpStatus.FORBIDDEN,
+                                "You are not in this company"
                         )
                 );
     }

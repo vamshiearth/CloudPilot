@@ -11,6 +11,7 @@ import com.cloudpilot.backend.rbac.TenantRoleResponse;
 import com.cloudpilot.backend.subscriptions.SubscriptionFeatureName;
 import com.cloudpilot.backend.subscriptions.SubscriptionFeatureService;
 import com.cloudpilot.backend.subscriptions.SubscriptionUsageCacheService;
+import com.cloudpilot.backend.tasks.TaskRepository;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.HttpStatus;
@@ -26,6 +27,7 @@ public class TenantMemberService {
     private final TenantRepository tenantRepository;
     private final TenantMembershipRepository membershipRepository;
     private final RoleRepository roleRepository;
+    private final TaskRepository taskRepository;
     private final SubscriptionFeatureService subscriptionFeatureService;
     private final SubscriptionUsageCacheService subscriptionUsageCacheService;
         private final CloudPilotEventProducer eventProducer;
@@ -34,6 +36,7 @@ public class TenantMemberService {
             TenantRepository tenantRepository,
             TenantMembershipRepository membershipRepository,
             RoleRepository roleRepository,
+            TaskRepository taskRepository,
             SubscriptionFeatureService subscriptionFeatureService,
             SubscriptionUsageCacheService subscriptionUsageCacheService,
             CloudPilotEventProducer eventProducer) {
@@ -41,6 +44,7 @@ public class TenantMemberService {
         this.tenantRepository = tenantRepository;
         this.membershipRepository = membershipRepository;
         this.roleRepository = roleRepository;
+        this.taskRepository = taskRepository;
         this.subscriptionFeatureService = subscriptionFeatureService;
         this.subscriptionUsageCacheService = subscriptionUsageCacheService;
         this.eventProducer = eventProducer;
@@ -79,6 +83,7 @@ public class TenantMemberService {
 
         membership.setStatus("INACTIVE");
         membershipRepository.save(membership);
+        taskRepository.releaseOpenTasks(tenantId, removedUserId);
         subscriptionUsageCacheService.evict(tenantId);
 
         MemberRemovedEventData eventData =
@@ -134,15 +139,16 @@ public class TenantMemberService {
 
         TenantMembership membership = membershipRepository
                 .findByIdAndTenant_Id(membershipId, tenantId)
-                .orElseThrow(() ->
-                        new IllegalArgumentException("Membership not found")
-                );
+                .filter(member -> "ACTIVE".equals(member.getStatus()))
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Active membership not found"));
 
         String roleName = requestedRole.trim().toUpperCase();
         Role targetRole = roleRepository
                 .findByTenant_IdAndName(tenantId, roleName)
                 .orElseThrow(() ->
-                        new IllegalArgumentException("Role not found: " + roleName)
+                        new ResponseStatusException(
+                                HttpStatus.BAD_REQUEST, "Role not found: " + roleName)
                 );
 
         if ("OWNER".equals(roleName) &&
@@ -162,7 +168,7 @@ public class TenantMemberService {
                     );
 
             if (ownerCount <= 1) {
-                throw new IllegalStateException(
+                throw new AccessDeniedException(
                         "The organization must have at least one OWNER"
                 );
             }
