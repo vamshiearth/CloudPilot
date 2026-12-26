@@ -10,9 +10,9 @@ Browser -> Worker (free) -> website files
                          -> Render (free): the Java backend -> Supabase (free)
 ```
 
-1. **Supabase:** Connect → **Session pooler**, and copy the address with the password filled in.
+1. **Supabase:** set the database password. For another project, change `SUPABASE_DB_ADDRESS` in `render.yaml` too.
 2. **Render:** New → Blueprint → this repository, branch `cloudflare`. `render.yaml` sets up all three backends,
-   and Render asks for that address for each one, and for a DealFlow demo password of your choice.
+   and Render asks once for the database password, and for a DealFlow demo password of your choice.
 3. **GitHub:** add the secrets `CLOUDFLARE_API_TOKEN` ("Edit Cloudflare Workers" template) and
    `CLOUDFLARE_ACCOUNT_ID` to this repository only, then run the "Free sites" workflow.
 

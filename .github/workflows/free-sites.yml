@@ -6,7 +6,7 @@ name: Free sites
 on:
   push:
     branches: [cloudflare]
-    paths: [frontend/**, cloudflare/**, .github/workflows/free-sites.yml]
+    paths: [frontend/**, cloudflare/src/**, cloudflare/package-lock.json, cloudflare/wrangler.free.jsonc, cloudflare/deploy-free.sh, cloudflare/seed-demo.sh]
   workflow_dispatch:
 
 permissions:

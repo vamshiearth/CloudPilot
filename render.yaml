@@ -14,8 +14,11 @@ services:
     buildFilter:
       paths: [backend/**, cloudflare/db/**, cloudflare/render/**]
     envVars:
-      # Supabase -> Connect -> Session pooler, with the password filled in
-      - key: SUPABASE_DB_URL
+      # Supabase -> Connect -> Session pooler. No password in here.
+      - key: SUPABASE_DB_ADDRESS
+        value: postgresql://postgres.vdkxgvfyfrlbrprdivdv@aws-2-us-east-1.pooler.supabase.com:5432/postgres
+      # Render asks for it once. The other two services read it from here.
+      - key: SUPABASE_DB_PASSWORD
         sync: false
       - key: JWT_SECRET
         generateValue: true
@@ -33,9 +36,14 @@ services:
     buildFilter:
       paths: [backend/**, database/**, cloudflare/db/**, cloudflare/render/**]
     envVars:
-      # Supabase -> Connect -> Session pooler, with the password filled in
-      - key: SUPABASE_DB_URL
-        sync: false
+      # Supabase -> Connect -> Session pooler. No password in here.
+      - key: SUPABASE_DB_ADDRESS
+        value: postgresql://postgres.vdkxgvfyfrlbrprdivdv@aws-2-us-east-1.pooler.supabase.com:5432/postgres
+      - key: SUPABASE_DB_PASSWORD
+        fromService:
+          type: web
+          name: cloudpilot-free-api
+          envVarKey: SUPABASE_DB_PASSWORD
       - key: JWT_SECRET
         generateValue: true
       # Your choice. The demo users sign in with it.
@@ -55,7 +63,12 @@ services:
     buildFilter:
       paths: [backend/**, cloudflare/db/**, cloudflare/render/**]
     envVars:
-      # Supabase -> Connect -> Session pooler, with the password filled in
-      - key: SUPABASE_DB_URL
-        sync: false
+      # Supabase -> Connect -> Session pooler. No password in here.
+      - key: SUPABASE_DB_ADDRESS
+        value: postgresql://postgres.vdkxgvfyfrlbrprdivdv@aws-2-us-east-1.pooler.supabase.com:5432/postgres
+      - key: SUPABASE_DB_PASSWORD
+        fromService:
+          type: web
+          name: cloudpilot-free-api
+          envVarKey: SUPABASE_DB_PASSWORD
 
