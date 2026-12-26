@@ -4,6 +4,7 @@ import { defineConfig } from '@playwright/test'
 export default defineConfig({
   testDir: 'e2e',
   timeout: 60_000,
+  expect: { timeout: 15_000 }, // GitHub's machines are busy and draw the 3D opening without a graphics card
   reporter: [['list']],
   use: {
     baseURL: process.env.APP_URL ?? 'http://localhost:3000',

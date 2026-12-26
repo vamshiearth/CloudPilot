@@ -178,23 +178,32 @@ export type Room = {
 }
 
 /**
- * The dark room with the laptop. Throws when the browser has no WebGL.
+ * The dark room with the laptop. Throws when the browser has no WebGL, or when `left` says the visitor went on
+ * to another page: on a slow computer the rest of the work would hold up what they went to.
  *
  * A frame has three steps: the mirrored room (small, then smeared), the room itself, and on top of it, at full
  * sharpness, only what needs that: the app on the screen and the glass cards.
  */
-export async function buildRoom(stage: HTMLElement, calm: boolean): Promise<Room> {
+export async function buildRoom(stage: HTMLElement, calm: boolean, left: AbortSignal): Promise<Room> {
+  left.throwIfAborted()
   const renderer = new WebGLRenderer({ antialias: false, depth: false, powerPreference: 'high-performance' })
   renderer.toneMapping = ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.08
   RectAreaLightUniformsLib.init()
   const refreshTime = measureRefresh()
+  const goOn = () => {
+    if (!left.aborted) return
+    renderer.dispose()
+    renderer.forceContextLoss()
+    left.throwIfAborted()
+  }
 
   const [screens, pictures] = await Promise.all([
     Promise.all(SCREENS.map((name) => load(name))),
     Promise.all((Object.keys(CARD) as CardId[]).map(async (id) => [id, await load(`card-${id}`, 'premultiply')] as const)),
     document.fonts.load('500 30px "Host Grotesk"'),
   ])
+  goOn()
 
   const scene = new Scene()
   scene.background = new Color('#050609')
@@ -371,28 +380,31 @@ export async function buildRoom(stage: HTMLElement, calm: boolean): Promise<Room
 
   // Get everything ready before the first visible frame, a bit at a time, so that nothing stops later.
   resize()
-  for (const texture of screens) { renderer.initTexture(texture); await pause() }
+  for (const texture of screens) { renderer.initTexture(texture); await pause(); goOn() }
   for (const [, picture] of pictures) renderer.initTexture(picture) // these are small
   cards.showAll()
   renderer.setRenderTarget(drawn)
   await renderer.compileAsync(scene, camera)
-  for (const { mesh, to } of steps) { renderer.setRenderTarget(to); await renderer.compileAsync(mesh, camera) }
+  goOn()
+  for (const { mesh, to } of steps) { renderer.setRenderTarget(to); await renderer.compileAsync(mesh, camera); goOn() }
   renderer.setRenderTarget(null)
   await renderer.compileAsync(front, camera)
   age = 9
 
   // Find the best quality that leaves the page enough of every frame, on this screen and this graphics card.
   const refresh = await refreshTime
+  goOn()
   const interval = refresh * Math.ceil(6.5 / refresh) // above 150 pictures a second, every second one is enough
   const allowed = interval * 0.55
   const lower = () => quality < QUALITY.length - 1
   for (let cost = frameCost(); lower() && cost > allowed; quality++) cost *= QUALITY[quality + 1][0] / QUALITY[quality][0]
   resize()
   await pause()
+  goOn()
   if (lower() && frameCost() > allowed) { quality++; resize() }
 
   // Go past every stop once, so nothing is new to the graphics card later.
-  for (const p of [0, 1, 2, 3, 4]) { await pause(); draw(p, 0, 0, 0) }
+  for (const p of [0, 1, 2, 3, 4]) { await pause(); goOn(); draw(p, 0, 0, 0) }
   age = 0
 
   const observer = new ResizeObserver(() => { if (stage.clientWidth !== width || stage.clientHeight !== height) resize() })
