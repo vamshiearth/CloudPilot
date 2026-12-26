@@ -29,7 +29,7 @@ export default function Film({ onStart }: { onStart: () => void }) {
     const calm = prefersCalm()
     const pointer = { x: 0, y: 0, slowX: 0, slowY: 0 }
     let room: Room | null = null
-    let gone = false
+    const leaving = new AbortController()
     let seen = true
     let length = 1
     let before = performance.now()
@@ -93,19 +93,20 @@ export default function Film({ onStart }: { onStart: () => void }) {
 
     // Without WebGL a still picture takes the place of the scene.
     import('./room')
-      .then(({ buildRoom }) => buildRoom(screen, calm))
+      .then(({ buildRoom }) => buildRoom(screen, calm, leaving.signal))
       .then((built) => {
-        if (gone) return built.dispose()
+        if (leaving.signal.aborted) return built.dispose()
         room = built
         screen.dataset.live = ''
       })
       .catch((error) => {
+        if (leaving.signal.aborted) return
         screen.dataset.still = ''
         console.info('Showing a still picture instead of the 3D scene.', error)
       })
 
     return () => {
-      gone = true
+      leaving.abort()
       stopLoop()
       size.disconnect()
       window.removeEventListener('pointermove', point)
