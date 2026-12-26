@@ -32,16 +32,21 @@ fi
 secrets="$(mktemp)"
 trap 'rm -f "$secrets"' EXIT
 jq -n '["APP_WEBHOOK_SECRET"] | map({key: ., value: (env[.] // "")}) | map(select(.value != "")) | from_entries' > "$secrets"
+# Netlify's rule for page addresses. Cloudflare rejects it, and the Worker has its own setting for that.
+rm -f ../frontend/dist/_redirects
+
 npx wrangler deploy -c wrangler.free.jsonc --secrets-file "$secrets"
 
-echo "Waiting for $address and the backend on Render. A sleeping backend can take a few minutes."
-for _ in 1 2 3 4 5; do
+echo "Waiting for $address and the backend on Render. A sleeping backend can take a few minutes,"
+echo "and so can the certificate of an address that is brand new."
+give_up=$((SECONDS + 900))
+while [ "$SECONDS" -lt "$give_up" ]; do
   if curl -fsS --max-time 200 "$address/api/health"; then
     echo
     live=true
     break
   fi
-  sleep 10
+  sleep 15
 done
 [ "${live:-}" = true ] || stop "The site is at $address, but its backend does not answer. Look at $WORKER_NAME-free-api on Render."
 
