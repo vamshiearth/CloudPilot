@@ -20,6 +20,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+
 @Service
 public class AuthService {
 
@@ -164,11 +166,26 @@ public class AuthService {
             );
         }
 
-        Tenant tenant = currentTenantService.getTenantForUser(user);
-        String token = jwtService.generateToken(user, tenant);
+        return signedIn(user, currentTenantService.getTenantForUser(user));
+        }
+
+    @Transactional(readOnly = true)
+    public List<UserCompanyResponse> getCompanies(User user) {
+        return currentTenantService.getActiveMemberships(user)
+                .stream()
+                .map(UserCompanyResponse::from)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public LoginResponse switchCompany(User user, Long tenantId) {
+        return signedIn(user, currentTenantService.getTenantForUser(user, tenantId));
+    }
+
+    private LoginResponse signedIn(User user, Tenant tenant) {
 
         return new LoginResponse(
-            token,
+            jwtService.generateToken(user, tenant),
             user.getId(),
             user.getEmail(),
             user.getFirstName(),
@@ -177,5 +194,5 @@ public class AuthService {
             tenant.getId(),
             tenant.getName()
         );
-        }
+    }
 }

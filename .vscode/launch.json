@@ -1,0 +1,40 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Core (Java, port 8081)",
+      "type": "java",
+      "request": "launch",
+      "mainClass": "com.cloudpilot.backend.BackendApplication",
+      "envFile": "${workspaceFolder}/.env",
+      "env": {
+        "SERVER_PORT": "8081",
+        "SPRING_PROFILES_ACTIVE": "dev",
+        "SPRING_DATASOURCE_URL": "jdbc:postgresql://localhost:5437/cloudpilot_db"
+      }
+    },
+    {
+      "name": "Audit Service (Java, port 8082)",
+      "type": "java",
+      "request": "launch",
+      "mainClass": "com.cloudpilot.audit.AuditServiceApplication",
+      "envFile": "${workspaceFolder}/.env",
+      "env": { "SPRING_DATASOURCE_URL": "jdbc:postgresql://localhost:5437/cloudpilot_audit_db" }
+    },
+    {
+      "name": "Website (port 5173)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "npm run dev",
+      "cwd": "${workspaceFolder}/frontend"
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Start everything",
+      "configurations": ["Core (Java, port 8081)", "Audit Service (Java, port 8082)", "Website (port 5173)"],
+      "preLaunchTask": "Start only PostgreSQL, Redis and Kafka",
+      "stopAll": true
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Glass cards for the front page</title>
+<style>
+  @font-face { font-family: "Host Grotesk"; font-weight: 300 800; src: url("/fonts/host-grotesk.woff2") format("woff2"); }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  ul { list-style: none; } i, em { font-style: normal; }
+  body { width: 900px; padding: 20px; background: transparent; }
+  .card { width: 400px; margin-bottom: 20px; padding: 22px 24px; color: #fff; font: 460 17px/1.35 "Host Grotesk"; letter-spacing: -.012em; }
+  small { display: block; font-size: 16px; color: #ffffffc4; }
+  b { display: block; margin: 3px 0; font-size: 22px; font-weight: 540; line-height: 1.2; letter-spacing: -.03em; }
+  strong { display: block; font-size: 52px; font-weight: 460; line-height: 1.1; letter-spacing: -.055em; font-variant-numeric: tabular-nums; }
+  svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .row { display: flex; gap: 9px; align-items: center; margin-top: 16px; font-size: 16px; }
+  .row span { display: flex; gap: 7px; align-items: center; margin-left: 8px; }
+  .row em { display: flex; gap: 6px; align-items: center; margin-left: auto; padding: 6px 13px; border-radius: 99px; background: #ffffff2e; font-weight: 540; }
+  .row em.ok { background: #36c275; color: #04200f; }
+  .row.ends { justify-content: space-between; color: #ffffffd0; } .row.ends span { margin: 0; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #f5b32e; }
+  .bar { display: block; height: 8px; margin: 16px 0 11px; border-radius: 9px; background: #ffffff38; } .bar i { display: block; width: 25%; height: 100%; border-radius: 9px; background: #fff; }
+  .face { width: 48px; height: 48px; flex: none; display: grid; place-items: center; border-radius: 50%; font-size: 18px; font-weight: 650; letter-spacing: 0; }
+  .line { display: flex; gap: 16px; align-items: center; } .line b { margin: 0 0 1px; font-size: 20px; } .line > span { flex: 1; } time { font-size: 16px; color: #ffffffc4; font-variant-numeric: tabular-nums; }
+  .role { width: 316px; } .role ul { margin-top: 18px; padding-top: 12px; border-top: 1px solid #ffffff38; } .role li { display: flex; gap: 10px; align-items: center; padding: 6px 0; }
+  .role .no { color: #ffffff8c; text-decoration: line-through; text-decoration-color: #ffffff59; }
+</style>
+<body></body>
+<script>
+  const icon = (paths, size) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24">${paths}</svg>`
+  const CALENDAR = icon('<path d="M8 2v4M16 2v4M3 10h18"/><rect width="18" height="18" x="3" y="4" rx="2"/>', 16)
+  const CHECK = icon('<path d="M20 6 9 17l-5-5"/>', 17)
+  const MINUS = icon('<path d="M5 12h14"/>', 17)
+  const WARNING = icon('<path d="m21.7 18-8-14a2 2 0 0 0-3.5 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3M12 9v4M12 17h.01"/>', 30)
+  // The same colours the app gives these people.
+  const FACE = { Rosa: ['RI', '#eadcff', '#4a2391'], Hana: ['HO', '#ffd9c9', '#7a2a10'], Dmitri: ['DV', '#ffe7ad', '#6b4700'], Lena: ['LM', '#d6f0dc', '#14532b'] }
+  const face = (who) => { const [letters, background, color] = FACE[who]; return `<i class="face" style="background:${background};color:${color}">${letters}</i>` }
+  const card = (id, width, html, kind = '') => `<div class="card ${kind}" id="${id}" style="width:${width}px">${html}</div>`
+
+  const task = (state) => `<small>Winter catalogue</small><b>Write the size guide</b><div class="row"><i class="dot"></i>Medium<span>${CALENDAR}Dec 28</span>${state}</div>`
+  const days = [...Array.from({ length: 24 }, (_, i) => 10.6 + i * 0.05), 22.9]
+  const x = (i) => 4 + i * (392 / 24), y = (v) => 128 - (v - 8) * 7.6
+  const chart = `<svg viewBox="0 0 400 136" width="392" style="display:block;margin:14px 0 4px;overflow:visible"><path d="M0 ${y(13.5)}H400" stroke-opacity=".35" stroke-dasharray="4 5"/><path stroke-width="3" d="${days.map((v, i) => `${i ? 'L' : 'M'}${x(i)} ${y(v)}`).join('')}"/><circle cx="${x(24)}" cy="${y(22.9)}" r="13" fill="#ff6a45" stroke="none" opacity=".35"/><circle cx="${x(24)}" cy="${y(22.9)}" r="6.5" fill="#ff6a45" stroke="none"/></svg>`
+  const role = (who, name, title, can) => card(`role-${title.toLowerCase()}`, 316, `<div class="line">${face(who)}<span><b>${name}</b><small>${title}</small></span></div><ul>${can.map(([text, yes]) => `<li class="${yes ? '' : 'no'}">${yes ? CHECK : MINUS}${text}</li>`).join('')}</ul>`, 'role')
+  const event = (id, who, did, what, at) => card(id, 470, `${face(who)}<span><b>${who} ${did}</b><small>${what}</small></span><time>${at}</time>`, 'line')
+
+  document.body.innerHTML = [
+    card('task-doing', 380, task('<em>In progress</em>')),
+    card('task-done', 380, task(`<em class="ok">${CHECK}Done</em>`)),
+    card('project', 340, '<b>Returns portal</b><i class="bar"><i></i></i><small>1 of 4 tasks done</small>'),
+    card('money', 440, `<small>December so far</small><strong>$291.08</strong>${chart}<div class="row ends"><span>Budget $420</span><span>69% used</span></div>`),
+    card('alert', 400, `<i style="color:#ff9576">${WARNING}</i><span><b>Today is unusual</b><small>$22.90, twice a normal day</small></span>`, 'line'),
+    card('joined', 400, `${face('Lena')}<span><b>Lena joined the team</b><small>Invited by Hana as a member</small></span>`, 'line'),
+    card('due', 270, `<small>Due next</small><b>Test scanners in the cold store</b><div class="row"><span style="margin:0">${CALENDAR}Dec 30</span></div>`),
+    role('Rosa', 'Rosa Ibarra', 'Owner', [['Projects and tasks', 1], ['Invite and remove people', 1], ['Plan and budget', 1]]),
+    role('Hana', 'Hana Okafor', 'Admin', [['Projects and tasks', 1], ['Invite and remove people', 1], ['Plan and budget', 0]]),
+    role('Dmitri', 'Dmitri Vale', 'Member', [['Tasks', 1], ['Invite and remove people', 0], ['Plan and budget', 0]]),
+    event('event-1', 'Dmitri', 'joined the team', 'Invited by Rosa', '08:55'),
+    event('event-2', 'Rosa', 'created a project', 'Returns portal', '09:41'),
+    event('event-3', 'Hana', 'invited someone', 'lena@tidewater.example', '09:12'),
+    event('event-4', 'Rosa', 'changed the plan', 'Free to Starter', '08:30'),
+    event('event-5', 'Hana', 'deleted a project', 'Old price list', '08:04'),
+  ].join('')
+</script>

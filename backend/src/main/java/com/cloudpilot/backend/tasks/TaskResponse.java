@@ -1,5 +1,7 @@
 package com.cloudpilot.backend.tasks;
 
+import com.cloudpilot.backend.users.User;
+
 import java.time.LocalDateTime;
 
 public record TaskResponse(
@@ -11,7 +13,9 @@ public record TaskResponse(
         String status,
         String priority,
         Long assignedTo,
+        String assignedToName,
         Long createdBy,
+        String createdByName,
         String createdByEmail,
         LocalDateTime dueDate,
         LocalDateTime createdAt,
@@ -32,12 +36,20 @@ public record TaskResponse(
                 task.getAssignedTo() == null
                         ? null
                         : task.getAssignedTo().getId(),
+                nameOf(task.getAssignedTo()),
 
                 task.getCreatedBy().getId(),
+                nameOf(task.getCreatedBy()),
                 task.getCreatedBy().getEmail(),
                 task.getDueDate(),
                 task.getCreatedAt(),
                 task.getUpdatedAt()
         );
+    }
+
+    private static String nameOf(User user) {
+        return user == null
+                ? null
+                : user.getFirstName() + " " + user.getLastName();
     }
 }

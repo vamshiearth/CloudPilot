@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -84,12 +85,14 @@ public class ProjectController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteProject(
             @PathVariable Long id,
+            @RequestParam(defaultValue = "false") boolean withTasks,
             @AuthenticationPrincipal AuthenticatedUser authenticatedUser) {
 
         projectService.deleteProject(
                 id,
                 authenticatedUser.tenantId(),
-                authenticatedUser.user()
+                authenticatedUser.user(),
+                withTasks
         );
 
         return ResponseEntity.noContent().build();

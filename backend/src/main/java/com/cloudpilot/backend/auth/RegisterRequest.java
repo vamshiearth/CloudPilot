@@ -11,7 +11,7 @@ public record RegisterRequest(
         String email,
 
         @NotBlank
-        @Size(min = 8)
+        @Size(min = 8, max = 72)
         String password,
 
         @NotBlank

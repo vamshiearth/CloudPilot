@@ -57,6 +57,15 @@ public class TaskController {
         return ResponseEntity.ok(tasks);
     }
 
+    @GetMapping("/tasks")
+    public ResponseEntity<List<TaskResponse>> getAllTasks(
+            @AuthenticationPrincipal AuthenticatedUser authenticatedUser) {
+
+        return ResponseEntity.ok(
+                taskService.getAllTasks(authenticatedUser.tenantId())
+        );
+    }
+
     @GetMapping("/tasks/{id}")
     public ResponseEntity<TaskResponse> getTaskById(
             @PathVariable Long id,

@@ -20,6 +20,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/costs")
+@PreAuthorize("hasAuthority('BILLING_READ')")
 public class CostController {
 
     private static final long MAX_HISTORY_DAYS = 366;

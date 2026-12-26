@@ -241,12 +241,12 @@ class SubscriptionUsageCacheIntegrationTests {
 
         when(tasks.existsByProjectId(created.id())).thenReturn(true);
         assertThrows(ProjectHasTasksException.class,
-                () -> projectService.deleteProject(created.id(), firstTenantId, user));
+                () -> projectService.deleteProject(created.id(), firstTenantId, user, false));
         assertEquals(afterCreate, cacheService.get(firstTenantId));
         verify(projects, never()).delete(any(Project.class));
         when(tasks.existsByProjectId(created.id())).thenReturn(false);
 
-        projectService.deleteProject(created.id(), firstTenantId, user);
+        projectService.deleteProject(created.id(), firstTenantId, user, false);
         assertNull(cacheService.get(firstTenantId));
         assertEquals(otherTenant, cacheService.get(secondTenantId));
         assertEquals(original, usageService.getUsage(firstTenantId));
@@ -261,7 +261,7 @@ class SubscriptionUsageCacheIntegrationTests {
         assertEquals(original, cacheService.get(firstTenantId));
         doThrow(new IllegalStateException("Database delete failed")).when(projects).delete(project);
         assertThrows(IllegalStateException.class,
-                () -> projectService.deleteProject(created.id(), firstTenantId, user));
+                () -> projectService.deleteProject(created.id(), firstTenantId, user, false));
         assertEquals(original, cacheService.get(firstTenantId));
 
         // Even a stale cache showing spare capacity cannot bypass the database quota check.
