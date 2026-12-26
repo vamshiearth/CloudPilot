@@ -245,6 +245,10 @@
   & > footer p:last-child { display: flex; gap: 22px; }
   & > footer a:hover { color: #fff; }
 
+  /* Room for the menu between the logo and the buttons, then without it */
+  @media (max-width: 960px) { & .menu nav a { padding-inline: 11px; } }
+  @media (max-width: 860px) { & .menu { grid-template-columns: 1fr auto; } & .menu nav { display: none; } }
+
   @media (max-width: 900px) {
     & .split, & .cost-row, & .heading, & .step { grid-template-columns: minmax(0, 1fr); }
     & .step { min-height: 0; gap: 26px; }
@@ -255,8 +259,6 @@
     & .how-many input { grid-column: 1 / -1; }
   }
   @media (max-width: 760px) {
-    & .menu { grid-template-columns: 1fr auto; }
-    & .menu nav { display: none; }
     & .film { height: 700vh; }
     & .stage[data-still] { background-image: url("/img/film-phone.webp"); }
     & h1 { font-size: clamp(38px, 11.5vw, 52px); }
