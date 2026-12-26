@@ -4,7 +4,10 @@ CloudPilot is a multi-tenant SaaS operations platform for teams that need to pla
 
 ## Deployment Status
 
-A demo runs on free hosting: [cloudpilot-demo.netlify.app](https://cloudpilot-demo.netlify.app). It has no Kafka, so its Activity page stays empty.
+A demo runs on free hosting: [cloudpilot.vamshiboston.workers.dev](https://cloudpilot.vamshiboston.workers.dev), with a second copy at [cloudpilot-demo.netlify.app](https://cloudpilot-demo.netlify.app).
+
+- **The front page needs no server.** It tells the story of the app, then lets you use it with made-up companies and switch off the parts it runs on. Behind the app is a small stand-in for the server ([frontend/src/demo](frontend/src/demo)) that runs in the browser and follows the same rules as the Java services.
+- **Signing in uses the real server.** It has no Kafka, so its Activity page stays empty.
 
 The AWS EKS deployment was temporary. It was destroyed after validation to avoid ongoing charges, and its old public URL no longer works.
 
@@ -12,8 +15,8 @@ The repository still contains the Docker, Kubernetes, Terraform, and GitHub Acti
 
 ## What CloudPilot provides
 
-- **Work management:** Create projects, assign tasks, track status, and keep delivery visible.
-- **Team operations:** Invite members and manage OWNER, ADMIN, and MEMBER permissions.
+- **Work management:** Plan projects on a board, a list or a calendar, give tasks to people, start from ready-made projects, and find anything with Ctrl K.
+- **Team operations:** Invite members and manage OWNER, ADMIN, and MEMBER permissions. One account can belong to several companies.
 - **Subscriptions:** Track plans, usage, limits, feature access, and invitations.
 - **Cost Intelligence:** Review budgets, projections, service breakdowns, anomaly signals, and advisory optimization insights.
 - **Activity and audit:** Follow product activity in Core and persist audit events through the independent Audit Service.
@@ -41,6 +44,19 @@ React / Nginx -> Core Backend -> PostgreSQL
 ```
 
 The frontend sends `/api` requests to the Core Backend. Core owns business operations and publishes audit events to Kafka. The independent Audit Service consumes those events and stores them separately. Monitoring and tracing are kept outside the main business path so an observability outage does not stop normal work.
+
+## Try the front page
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+You only need Node.js for this. Open [http://localhost:5173](http://localhost:5173) and scroll. Under "Go on, use it" is the app itself. Under "Parts fail. Your work doesn't." you can switch the message queue off, save a project, and watch its history arrive once the queue is back.
+
+- The opening scene is three.js ([frontend/src/landing/room.ts](frontend/src/landing/room.ts)). It measures the visitor's screen and graphics card first and picks a sharpness that keeps every frame smooth. Without WebGL the page shows a still picture instead.
+- The pictures come from the running app. After a change to its look, run `npm run build && npm run preview`, then `npm run images` in a second terminal.
 
 ## Technology
 
@@ -115,6 +131,17 @@ docker compose down -v
 | Kafka | 9092 |
 
 PostgreSQL and Kafka use named Docker volumes. Redis is an ephemeral cache. The frontend is served by Nginx and proxies `/api` requests over the Compose network.
+
+## Work on it in VS Code
+
+You need Docker Desktop, Python 3, Node.js 22 and, to set breakpoints, Java 21 or newer. Open the folder in VS Code, then:
+
+1. **Terminal > Run Task > 1. Set up (once)** writes `.env` with random secrets, starts the whole system, adds demo accounts and signs in with one of them.
+2. Open [http://localhost:3000](http://localhost:3000/) and sign in as `john@acme.test` with the password in `backend/dev-seed.sql`.
+3. **Run and Debug > Start everything** runs Core, the Audit Service and the website from your code, with breakpoints, at [http://localhost:5173](http://localhost:5173/).
+4. **Terminal > Run Task > 2. Check everything before a push** runs the same tests as CI, in containers of their own.
+
+`python scripts/dev.py --help` lists the same commands for a terminal. This setup uses ports 5437, 6380 and 9094 for PostgreSQL, Redis and Kafka, and the name `cloudpilot-local`, so an older copy keeps its data. The failure drill still runs only in CI.
 
 ## Kubernetes deployment
 
@@ -264,13 +291,15 @@ npm run build
 npm run lint
 ```
 
-Test sign-up and sign-in in a real browser, with the Compose system running:
+Test it in a real browser, with the Compose system running:
 
 ```bash
 cd frontend
 npx playwright install chromium
 npm run test:e2e
 ```
+
+Only the test marked `@full-stack` needs the server. The others use the stand-in from [frontend/src/demo](frontend/src/demo), so `npm run preview` is enough for them: `APP_URL=http://localhost:4173 npx playwright test --grep-invert @full-stack`.
 
 Test and build the Core Backend. The tests need PostgreSQL and Redis:
 

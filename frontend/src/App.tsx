@@ -1,309 +1,118 @@
-import { useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
-import { LogIn, RefreshCw, X } from 'lucide-react'
-import Dashboard from './Dashboard'
-import InviteAcceptancePage from './InviteAcceptancePage'
-import RegisterPage from './RegisterPage'
-import './App.css'
-import LandingPage from './LandingPage'
-import { readJson, waitForServer, wakeServer, WAKING_MESSAGE } from './api/server'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { api } from './api/client'
+import { waitForServer, wakeServer, WAKING_MESSAGE } from './api/server'
+import { AuthFrame, CreateAccountPage, InvitePage, rememberCompany, SignInPage } from './app/AuthPages'
+import type { SignedIn } from './app/AuthPages'
+import { routeAt } from './app/route'
+import Shell from './app/Shell'
+import LandingPage from './landing/LandingPage'
+import type { User } from './types/workspace'
 
-type User = {
-  id: number
-  email: string
-  firstName: string
-  lastName: string
-  status: string
-  tenantId: number | null
-  tenantName: string | null
+const DemoApp = lazy(() => import('./demo/DemoApp'))
+const TOKEN = 'cloudpilot_token'
+
+type Screen = 'website' | 'signIn' | 'create'
+const PATH: Record<Screen, string> = { website: '/', signIn: '/login', create: '/register' }
+/** An address inside the app asks for a sign-in first, and opens after it. */
+const screenAt = (path: string): Screen =>
+  (Object.keys(PATH) as Screen[]).find((screen) => PATH[screen] === path) ?? (routeAt(path) ? 'signIn' : 'website')
+const TITLE = document.title
+
+/** The front page shows the app in a window of its own, at /demo/app. */
+export default function App() {
+  if (window.location.pathname === '/demo/app') return <Suspense fallback={null}><DemoApp /></Suspense>
+  const invitation = window.location.pathname.match(/^\/invite\/([^/]+)$/)?.[1]
+  return invitation ? <InvitePage token={decodeURIComponent(invitation)} /> : <CloudPilot />
 }
 
-type LoginResponse = User & {
-  token: string
-}
-
-function App() {
-  const inviteMatch = window.location.pathname.match(/^\/invite\/([^/]+)$/)
-  const invitationToken = inviteMatch
-    ? decodeURIComponent(inviteMatch[1])
-    : null
-
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login')
-  const [showAuth, setShowAuth] = useState(window.location.pathname === '/login')
-  const [loginNotice, setLoginNotice] = useState('')
-  const [token, setToken] = useState<string | null>(
-    localStorage.getItem('cloudpilot_token'),
-  )
+function CloudPilot() {
+  const [screen, setScreen] = useState(() => screenAt(window.location.pathname))
+  const [token, setToken] = useState(() => localStorage.getItem(TOKEN))
   const [user, setUser] = useState<User | null>(null)
-  const [error, setError] = useState('')
-  const [sessionError, setSessionError] = useState('')
-  const [loading, setLoading] = useState(false)
+  const [newEmail, setNewEmail] = useState('')
   const [waking, setWaking] = useState(false)
-  const [checkingSession, setCheckingSession] = useState(true)
-  const [sessionRetry, setSessionRetry] = useState(0)
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
+  const [ended, setEnded] = useState(false)
 
+  // Stay signed in after a reload.
   useEffect(() => {
-    async function restoreSession() {
-      if (invitationToken) {
-        setCheckingSession(false)
-        return
-      }
-
-      if (!token) {
-        wakeServer()
-        setCheckingSession(false)
-        return
-      }
-
-      try {
-        await waitForServer(() => setWaking(true))
-        const response = await fetch('/api/auth/me', {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        })
-
-        if (response.status === 401 || response.status === 403) {
-          localStorage.removeItem('cloudpilot_token')
-          setToken(null)
-          setUser(null)
-          return
-        }
-
-        if (!response.ok) {
-          throw new Error(`Authentication service temporarily unavailable (${response.status})`)
-        }
-
-        const userData: User = await readJson(response)
-        setUser(userData)
-        setSessionError('')
-      } catch (error) {
-        console.error('Unable to restore session', error)
-        setSessionError(
-          error instanceof Error
-            ? error.message
-            : 'Authentication service temporarily unavailable',
-        )
-        setUser(null)
-      } finally {
-        setWaking(false)
-        setCheckingSession(false)
-      }
-    }
-
-    restoreSession()
-  }, [token, invitationToken, sessionRetry])
-
-  useEffect(() => {
-    function handleBrowserBack() {
-      setShowAuth(window.location.pathname === '/login')
-      if (window.location.pathname === '/') {
-        setAuthMode('login')
-      }
-    }
-
-    window.addEventListener('popstate', handleBrowserBack)
-    return () => window.removeEventListener('popstate', handleBrowserBack)
-  }, [])
-
-  function openAuth(mode: 'login' | 'register') {
-    setAuthMode(mode)
-    setShowAuth(true)
-  }
-
-  function closeAuth() {
-    setShowAuth(false)
-    setAuthMode('login')
-    setError('')
-    setLoginNotice('')
-    if (window.location.pathname === '/login') {
-      window.history.replaceState({ page: 'home' }, '', '/')
-    }
-  }
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setError('')
-    setLoading(true)
-
-    try {
+    if (user) return
+    if (!token) return wakeServer()
+    async function restore() {
       await waitForServer(() => setWaking(true))
       setWaking(false)
-      const response = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ email, password }),
-      })
-
-      const data = await readJson(response)
-
-      if (!response.ok) {
-        throw new Error(data.message || 'Login failed')
+      const response = await fetch('/api/auth/me', { headers: { Authorization: `Bearer ${token}` } })
+      if (response.status === 401 || response.status === 403) {
+        // Back to this address after signing in again.
+        setEnded(true)
+        setScreen('signIn')
+        return forget()
       }
-
-      const loginData = data as LoginResponse
-      localStorage.setItem('cloudpilot_token', loginData.token)
-      setToken(loginData.token)
-      setUser({
-        id: loginData.id,
-        email: loginData.email,
-        firstName: loginData.firstName,
-        lastName: loginData.lastName,
-        status: loginData.status,
-        tenantId: loginData.tenantId,
-        tenantName: loginData.tenantName,
-      })
-    } catch (error) {
-      setError(error instanceof Error ? error.message : 'Something went wrong')
-    } finally {
-      setWaking(false)
-      setLoading(false)
+      setUser(await api<User>(token!, '/auth/me'))
     }
+    restore().catch((problem) => {
+      setWaking(false)
+      setError(problem instanceof Error ? problem.message : 'CloudPilot can’t be reached right now.')
+    })
+  }, [token, user, attempt])
+
+  useEffect(() => {
+    const follow = () => setScreen(screenAt(window.location.pathname))
+    window.addEventListener('popstate', follow)
+    return () => window.removeEventListener('popstate', follow)
+  }, [])
+
+  function go(next: Screen) {
+    if (next !== screen) window.history.pushState(null, '', PATH[next])
+    setScreen(next)
+    window.scrollTo(0, 0)
   }
 
-  function handleLogout() {
-    localStorage.removeItem('cloudpilot_token')
+  function forget() {
+    localStorage.removeItem(TOKEN)
     setToken(null)
     setUser(null)
-    setPassword('')
+    document.title = TITLE
   }
 
-  if (checkingSession) {
+  function signOut() {
+    forget()
+    window.history.replaceState(null, '', '/')
+    setScreen('website')
+  }
+
+  function enter({ token: fresh, ...signedIn }: SignedIn) {
+    localStorage.setItem(TOKEN, fresh)
+    rememberCompany(signedIn.tenantId)
+    setNewEmail('')
+    setUser(signedIn)
+    setToken(fresh)
+  }
+
+  if (token && user) return <Shell key={user.tenantId} user={user} token={token} onSignOut={signOut} onSignedIn={enter} />
+  if (token && error) {
     return (
-      <div className="login-page">
-        <p role="status">{waking ? WAKING_MESSAGE : 'Loading CloudPilot...'}</p>
-      </div>
+      <AuthFrame title="CloudPilot can’t be reached" note={error}>
+        <button type="button" className="button large" onClick={() => { setError(''); setAttempt((n) => n + 1) }}>Try again</button>
+      </AuthFrame>
     )
   }
-
-  if (token && sessionError) {
+  if (token) return <AuthFrame title="One moment" note={waking ? WAKING_MESSAGE : 'Opening your workspace.'} />
+  if (screen === 'signIn') {
     return (
-      <div className="login-page">
-        <div className="login-card">
-          <h2>CloudPilot is temporarily unavailable</h2>
-          <p className="error-message">{sessionError}</p>
-          <button type="button" onClick={() => {
-            setCheckingSession(true)
-            setSessionRetry((retry) => retry + 1)
-          }}>
-            <RefreshCw size={16} aria-hidden="true" />
-            Retry
-          </button>
-        </div>
-      </div>
-    )
-  }
-
-  if (invitationToken) {
-    return <InviteAcceptancePage token={invitationToken} />
-  }
-
-  if (token && user) {
-    return <Dashboard user={user} token={token} onLogout={handleLogout} />
-  }
-
-  if (authMode === 'register') {
-    return (
-      <RegisterPage
-        onClose={closeAuth}
-        onBackToLogin={() => {
-          setAuthMode('login')
-          setLoginNotice('')
+      <SignInPage
+        email={newEmail}
+        notice={newEmail ? 'Your account is ready. Sign in to open your workspace.' : ended ? 'Your sign-in ran out. Sign in to carry on.' : undefined}
+        onSignedIn={(signedIn) => {
+          if (!routeAt(window.location.pathname)) window.history.replaceState(null, '', '/')
+          enter(signedIn)
         }}
-        onRegistered={(registeredEmail) => {
-          setEmail(registeredEmail)
-          setPassword('')
-          setAuthMode('login')
-          setLoginNotice('Account created successfully. Please sign in.')
-        }}
+        onCreate={() => go('create')}
+        onBack={() => go('website')}
       />
     )
   }
-
-  if (!showAuth) {
-    return (
-      <LandingPage
-        onSignIn={() => openAuth('login')}
-        onGetStarted={() => openAuth('register')}
-      />
-    )
-  }
-  return (
-    <div className="login-page auth-modal-backdrop" onMouseDown={(event) => {
-      if (event.target === event.currentTarget) closeAuth()
-    }}>
-      <div className="login-card">
-        <div className="auth-card-header">
-          <div className="brand">
-            <div className="brand-icon">☁</div>
-            <h1>CloudPilot</h1>
-          </div>
-          <button className="card-close" type="button" aria-label="Close sign in" onClick={closeAuth}>
-            <X size={18} aria-hidden="true" />
-          </button>
-        </div>
-
-        <h2>Welcome back</h2>
-
-        <p className="subtitle">Sign in to manage your projects and tasks.</p>
-
-        <form onSubmit={handleSubmit}>
-          <div className="form-group">
-            <label htmlFor="email">Email</label>
-            <input
-              id="email"
-              type="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              required
-            />
-          </div>
-
-          <div className="form-group">
-            <label htmlFor="password">Password</label>
-            <input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              placeholder="Enter your password"
-              required
-            />
-          </div>
-
-          {loginNotice && <p className="success-message">{loginNotice}</p>}
-
-          {waking && <p className="waking-message" role="status">{WAKING_MESSAGE}</p>}
-
-          {error && <p className="error-message" role="alert">{error}</p>}
-
-          <button type="submit" disabled={loading}>
-            <LogIn size={16} aria-hidden="true" />
-            {loading ? 'Signing in...' : 'Sign In'}
-          </button>
-        </form>
-
-        <p className="register-text">
-          Don&apos;t have an account?{' '}
-          <button
-            type="button"
-            className="auth-link-button"
-            onClick={() => {
-              setError('')
-              setLoginNotice('')
-              setAuthMode('register')
-            }}
-          >
-            Create account
-          </button>
-        </p>
-      </div>
-    </div>
-  )
+  if (screen === 'create') return <CreateAccountPage onCreated={(email) => { setNewEmail(email); go('signIn') }} onSignIn={() => go('signIn')} onBack={() => go('website')} />
+  return <LandingPage onSignIn={() => go('signIn')} onStart={() => go('create')} />
 }
-
-export default App

@@ -5,14 +5,14 @@ const WAKING = /Waking up the server/
 
 async function openSignIn(page: Page) {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Sign in' }).first().click()
+  await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
 }
 
 async function submitSignIn(page: Page, email: string, password: string) {
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password').fill(password)
-  await page.getByRole('button', { name: 'Sign In', exact: true }).click()
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
 }
 
 test('a new user can sign up, sign in and create a project @full-stack', async ({ page }) => {
@@ -20,27 +20,27 @@ test('a new user can sign up, sign in and create a project @full-stack', async (
   const password = randomUUID()
 
   await openSignIn(page)
-  await page.getByRole('button', { name: 'Create account' }).click()
-  await page.getByLabel('First Name').fill('Browser')
-  await page.getByLabel('Last Name').fill('Tester')
-  await page.getByLabel('Organization Name').fill(`Test ${randomUUID().slice(0, 8)}`)
+  await page.getByRole('button', { name: 'Create an account' }).click()
+  await page.getByLabel('First name').fill('Browser')
+  await page.getByLabel('Last name').fill('Tester')
+  await page.getByLabel('Company name').fill(`Test ${randomUUID().slice(0, 8)}`)
   await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Password', { exact: true }).fill(password)
-  await page.getByLabel(/confirm password/i).fill(password)
-  await page.getByRole('button', { name: 'Create Account', exact: true }).click()
+  await page.getByLabel('Password').fill(password)
+  await page.getByRole('button', { name: 'Create account' }).click()
 
-  await expect(page.getByText('Account created successfully')).toBeVisible()
+  await expect(page.getByText('Your account is ready.')).toBeVisible()
   await expect(page.getByLabel('Email')).toHaveValue(email)
   await page.getByLabel('Password').fill(password)
-  await page.getByRole('button', { name: 'Sign In', exact: true }).click()
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
 
   await expect(page.getByText('Browser Tester').first()).toBeVisible()
   await page.screenshot({ path: 'test-results/signed-in.png' })
 
   await page.getByRole('navigation', { name: 'Main navigation' })
     .getByRole('button', { name: 'Projects' }).click()
-  await page.getByLabel('Project Name').fill('Made in a browser')
-  await page.locator('form').getByRole('button').first().click()
+  await page.getByRole('button', { name: 'New project' }).first().click()
+  await page.getByLabel('Project name').fill('Made in a browser')
+  await page.getByRole('button', { name: 'Create project' }).click()
   await expect(page.getByText('Made in a browser').first()).toBeVisible()
   await page.screenshot({ path: 'test-results/project-created.png' })
 

@@ -1,0 +1,6 @@
+* text=auto
+# These run in Linux containers and Git Bash, which need Linux line endings.
+mvnw text eol=lf
+*.sh text eol=lf
+*.sql text eol=lf
+Dockerfile text eol=lf
