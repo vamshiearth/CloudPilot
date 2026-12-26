@@ -1,35 +1,12 @@
 import type { AuditEventPage } from '../types/audit'
+import { api, ApiError } from './client'
 
-const API_BASE_URL = ''
-
-export async function getAuditEvents(
-  page = 0,
-  size = 10,
-): Promise<AuditEventPage> {
-  const token = localStorage.getItem('cloudpilot_token')
-
-  if (!token) {
-    throw new Error('Authentication token not found')
+export async function getAuditEvents(token: string, page = 0, size = 10): Promise<AuditEventPage> {
+  try {
+    return await api<AuditEventPage>(token, `/audit/events?page=${page}&size=${size}`, { failed: 'The history could not be loaded.' })
+  } catch (problem) {
+    // Entries are saved with the change itself and sent on later, so an outage here loses nothing.
+    if (problem instanceof ApiError && problem.status === 503) throw new Error('The history service isn’t answering right now. Nothing is lost: entries wait and arrive later.')
+    throw problem
   }
-
-  const response = await fetch(
-    `${API_BASE_URL}/api/audit/events?page=${page}&size=${size}`,
-    {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    },
-  )
-
-  if (!response.ok) {
-    if (response.status === 403) {
-      throw new Error('You do not have permission to view activity history.')
-    }
-    if (response.status === 503) {
-      throw new Error('Activity service is temporarily unavailable.')
-    }
-    throw new Error('Failed to load activity history.')
-  }
-
-  return response.json() as Promise<AuditEventPage>
 }

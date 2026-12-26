@@ -12,6 +12,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
@@ -55,6 +57,29 @@ public class AuthController {
 
         return ResponseEntity.ok(
             UserResponse.from(authenticatedUser.user(), tenant)
+        );
+    }
+
+    @GetMapping("/companies")
+    public ResponseEntity<List<UserCompanyResponse>> companies(
+            @AuthenticationPrincipal AuthenticatedUser authenticatedUser) {
+
+        return ResponseEntity.ok(
+                authService.getCompanies(authenticatedUser.user())
+        );
+    }
+
+    /** Signs the same person in to another of their companies. */
+    @PostMapping("/company")
+    public ResponseEntity<LoginResponse> switchCompany(
+            @Valid @RequestBody SwitchCompanyRequest request,
+            @AuthenticationPrincipal AuthenticatedUser authenticatedUser) {
+
+        return ResponseEntity.ok(
+                authService.switchCompany(
+                        authenticatedUser.user(),
+                        request.tenantId()
+                )
         );
     }
 

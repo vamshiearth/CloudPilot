@@ -130,18 +130,21 @@ public class ProjectService {
     }
 
     @Transactional
-    @PreAuthorize("hasAuthority('PROJECT_DELETE')")
+    @PreAuthorize("hasAuthority('PROJECT_DELETE') and (!#withTasks or hasAuthority('TASK_DELETE'))")
     public void deleteProject(
             Long id,
             Long tenantId,
-            User currentUser) {
+            User currentUser,
+            boolean withTasks) {
 
         Project project = findProjectForTenant(id, tenantId);
 
         Long deletedProjectId = project.getId();
         String deletedProjectName = project.getName();
 
-                if (taskRepository.existsByProjectId(id)) {
+                if (withTasks) {
+                    taskRepository.deleteAllInProject(id, tenantId);
+                } else if (taskRepository.existsByProjectId(id)) {
                     throw new ProjectHasTasksException(
                         "Project cannot be deleted while it still contains tasks"
                     );

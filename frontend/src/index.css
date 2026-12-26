@@ -1,22 +1,23 @@
-html,
-body,
-#root {
-  margin: 0;
-  min-width: 100%;
-  min-height: 100%;
+@font-face {
+  font-family: "Host Grotesk";
+  font-weight: 300 800;
+  font-display: swap;
+  src: url("/fonts/host-grotesk.woff2") format("woff2");
 }
 
-html {
-  scroll-behavior: smooth;
-}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body, h1, h2, h3, p, ul, ol, dl, dd, figure, fieldset { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+i, em, s { font-style: normal; text-decoration: none; }
+fieldset { min-width: 0; border: 0; }
+button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
+button { border: 0; padding: 0; background: none; cursor: pointer; text-align: inherit; }
+button:disabled { cursor: not-allowed; }
+a { color: inherit; }
+body { font-family: "Host Grotesk", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-body {
-  overflow-x: hidden;
-  font-family:
-    Inter,
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    sans-serif;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }

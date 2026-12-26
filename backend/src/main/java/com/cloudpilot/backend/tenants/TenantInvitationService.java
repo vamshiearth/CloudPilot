@@ -13,11 +13,13 @@ import com.cloudpilot.backend.subscriptions.SubscriptionLimitService;
 import com.cloudpilot.backend.subscriptions.SubscriptionUsageCacheService;
 import com.cloudpilot.backend.users.User;
 import com.cloudpilot.backend.users.UserRepository;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -83,6 +85,20 @@ public class TenantInvitationService {
                     "Only an OWNER can invite another OWNER"
             );
         }
+
+        // One that ran out no longer counts, so the same person can be invited again.
+        invitationRepository
+                .findAllByTenant_IdAndStatus(
+                        tenantId,
+                        InvitationStatus.PENDING.name()
+                )
+                .stream()
+                .filter(old -> old.getEmail().equalsIgnoreCase(email))
+                .filter(old -> old.getExpiresAt().isBefore(LocalDateTime.now()))
+                .forEach(old -> {
+                    old.setStatus(InvitationStatus.EXPIRED.name());
+                    invitationRepository.save(old);
+                });
 
         if (invitationRepository.existsByTenant_IdAndEmailAndStatus(
                 tenantId, email, InvitationStatus.PENDING.name())) {
@@ -192,16 +208,16 @@ public class TenantInvitationService {
 
                 TenantInvitation invitation = invitationRepository
                                 .findByToken(token)
-                                .orElseThrow(() ->
-                                                new IllegalArgumentException("Invitation not found")
-                                );
+                                .orElseThrow(TenantInvitationService::unknownInvitation);
 
                 validateInvitation(invitation);
-
                 subscriptionLimitService.validateMemberAcceptance(
                         invitation.getTenant().getId()
                 );
-                return PublicInvitationResponse.from(invitation);
+                return PublicInvitationResponse.from(
+                        invitation,
+                        userRepository.existsByEmail(invitation.getEmail().trim().toLowerCase())
+                );
         }
 
         @Transactional
@@ -215,9 +231,7 @@ public class TenantInvitationService {
 
                 TenantInvitation invitation = invitationRepository
                                 .findByToken(token)
-                                .orElseThrow(() ->
-                                                new IllegalArgumentException("Invitation not found")
-                                );
+                                .orElseThrow(TenantInvitationService::unknownInvitation);
 
                 validateInvitation(invitation);
 
@@ -225,6 +239,13 @@ public class TenantInvitationService {
                 User user = userRepository.findByEmail(email).orElse(null);
 
                 if (user == null) {
+                        if (isBlank(request.firstName()) || isBlank(request.lastName())) {
+                                throw new ResponseStatusException(
+                                                HttpStatus.BAD_REQUEST,
+                                                "Enter your first and last name"
+                                );
+                        }
+
                         user = userRepository.save(User.builder()
                                         .email(email)
                                         .passwordHash(passwordEncoder.encode(request.password()))
@@ -235,27 +256,36 @@ public class TenantInvitationService {
                 } else if (!passwordEncoder.matches(
                                 request.password(),
                                 user.getPasswordHash())) {
-                        throw new IllegalArgumentException(
-                                        "An account with this email already exists. Use the existing account password."
+                        throw new ResponseStatusException(
+                                        HttpStatus.BAD_REQUEST,
+                                        "This password is not the one of your CloudPilot account"
                         );
                 }
 
                 Long tenantId = invitation.getTenant().getId();
-                if (membershipRepository.existsByUserIdAndTenantId(user.getId(), tenantId)) {
-                        throw new IllegalArgumentException(
-                                        "User is already a member of this organization"
+                // Someone who was removed keeps an inactive membership, and gets it back here.
+                TenantMembership earlier = membershipRepository
+                                .findByUserIdAndTenantId(user.getId(), tenantId)
+                                .orElse(null);
+
+                if (earlier != null && "ACTIVE".equals(earlier.getStatus())) {
+                        throw new InvitationConflictException(
+                                        "You are already in this company"
                         );
                 }
 
                 subscriptionLimitService.validateMemberAcceptance(tenantId);
 
-                TenantMembership savedMembership =
-                        membershipRepository.save(TenantMembership.builder()
-                                .tenant(invitation.getTenant())
-                                .user(user)
-                                .role(invitation.getRole())
-                                .status("ACTIVE")
-                                .build());
+                TenantMembership membership = earlier != null
+                                ? earlier
+                                : TenantMembership.builder()
+                                        .tenant(invitation.getTenant())
+                                        .user(user)
+                                        .build();
+                membership.setRole(invitation.getRole());
+                membership.setStatus("ACTIVE");
+
+                TenantMembership savedMembership = membershipRepository.save(membership);
 
                 invitation.setStatus(InvitationStatus.ACCEPTED.name());
                 invitation.setAcceptedAt(LocalDateTime.now());
@@ -285,13 +315,28 @@ public class TenantInvitationService {
         private void validateInvitation(TenantInvitation invitation) {
 
                 if (!InvitationStatus.PENDING.name().equals(invitation.getStatus())) {
-                        throw new IllegalStateException("Invitation is no longer active");
+                        throw new InvitationConflictException(
+                                        InvitationStatus.ACCEPTED.name().equals(invitation.getStatus())
+                                                ? "This invitation has already been used. You can sign in."
+                                                : "This invitation was cancelled or has run out. Ask for a new one."
+                        );
                 }
 
                 if (invitation.getExpiresAt().isBefore(LocalDateTime.now())) {
                         invitation.setStatus(InvitationStatus.EXPIRED.name());
                         invitationRepository.save(invitation);
-                        throw new IllegalStateException("Invitation has expired");
+                        throw new InvitationConflictException("This invitation has run out. Ask for a new one.");
                 }
+        }
+
+        private static ResponseStatusException unknownInvitation() {
+                return new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "This link is not complete, or the invitation does not exist"
+                );
+        }
+
+        private static boolean isBlank(String value) {
+                return value == null || value.isBlank();
         }
 }

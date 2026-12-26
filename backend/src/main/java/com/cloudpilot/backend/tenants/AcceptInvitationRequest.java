@@ -5,14 +5,15 @@ import jakarta.validation.constraints.Size;
 
 public record AcceptInvitationRequest(
 
-        @NotBlank
+        // Only needed for a new account
+        @Size(max = 255)
         String firstName,
 
-        @NotBlank
+        @Size(max = 255)
         String lastName,
 
         @NotBlank
-        @Size(min = 8)
+        @Size(min = 8, max = 72)
         String password
 ) {
 }

@@ -4,24 +4,32 @@ import com.cloudpilot.backend.exception.ProjectNotFoundException;
 import com.cloudpilot.backend.exception.TaskNotFoundException;
 import com.cloudpilot.backend.projects.Project;
 import com.cloudpilot.backend.projects.ProjectRepository;
+import com.cloudpilot.backend.tenants.TenantMembership;
+import com.cloudpilot.backend.tenants.TenantMembershipRepository;
 import com.cloudpilot.backend.users.User;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Objects;
 
 @Service
 public class TaskService {
 
     private final TaskRepository taskRepository;
     private final ProjectRepository projectRepository;
+    private final TenantMembershipRepository membershipRepository;
 
     public TaskService(
             TaskRepository taskRepository,
-            ProjectRepository projectRepository) {
+            ProjectRepository projectRepository,
+            TenantMembershipRepository membershipRepository) {
 
         this.taskRepository = taskRepository;
         this.projectRepository = projectRepository;
+        this.membershipRepository = membershipRepository;
     }
 
         @PreAuthorize("hasAuthority('TASK_CREATE')")
@@ -52,7 +60,7 @@ public class TaskService {
                 .description(request.description())
                 .status("TODO")
                 .priority(priority)
-                .assignedTo(null)
+                .assignedTo(findAssignee(request.assignedTo(), tenantId))
                 .createdBy(currentUser)
                 .dueDate(request.dueDate())
                 .build();
@@ -61,6 +69,16 @@ public class TaskService {
 
         return TaskResponse.from(savedTask);
     }
+
+        /** Everything in one answer, instead of one request for every project. */
+        @PreAuthorize("hasAuthority('TASK_READ')")
+        public List<TaskResponse> getAllTasks(Long tenantId) {
+            return taskRepository
+                    .findAllByTenant_IdOrderById(tenantId)
+                    .stream()
+                    .map(TaskResponse::from)
+                    .toList();
+        }
 
         @PreAuthorize("hasAuthority('TASK_READ')")
         public List<TaskResponse> getTasksByProject(
@@ -76,7 +94,7 @@ public class TaskService {
                 );
 
         return taskRepository
-                .findAllByProject_IdAndTenant_Id(projectId, tenantId)
+                .findAllByProject_IdAndTenant_IdOrderById(projectId, tenantId)
                 .stream()
                 .map(TaskResponse::from)
                 .toList();
@@ -114,6 +132,15 @@ public class TaskService {
 
         task.setDueDate(request.dueDate());
 
+        // Someone who has left keeps the tasks they finished, so only a new name is checked.
+        Long assignedTo = task.getAssignedTo() == null
+                ? null
+                : task.getAssignedTo().getId();
+
+        if (!Objects.equals(request.assignedTo(), assignedTo)) {
+            task.setAssignedTo(findAssignee(request.assignedTo(), tenantId));
+        }
+
         Task updatedTask = taskRepository.save(task);
 
         return TaskResponse.from(updatedTask);
@@ -127,6 +154,21 @@ public class TaskService {
         Task task = findTaskForTenant(id, tenantId);
 
         taskRepository.delete(task);
+    }
+
+    private User findAssignee(Long userId, Long tenantId) {
+
+        if (userId == null) {
+            return null;
+        }
+
+        return membershipRepository
+                .findByUserIdAndTenantIdAndStatus(userId, tenantId, "ACTIVE")
+                .map(TenantMembership::getUser)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "A task can only go to someone in your team"
+                ));
     }
 
     private Task findTaskForTenant(

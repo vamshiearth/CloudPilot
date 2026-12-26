@@ -8,6 +8,7 @@ import com.cloudpilot.backend.observability.TenantWorkloadTracker;
 import com.cloudpilot.backend.projects.ProjectRepository;
 import com.cloudpilot.backend.rbac.Role;
 import com.cloudpilot.backend.rbac.RoleRepository;
+import com.cloudpilot.backend.tasks.TaskRepository;
 import com.cloudpilot.backend.tenants.*;
 import com.cloudpilot.backend.users.User;
 import com.cloudpilot.backend.users.UserRepository;
@@ -218,7 +219,7 @@ class MembershipCacheIntegrationTests {
         invitationService.createInvitation(new CreateInvitationRequest(employee.getEmail(), "MEMBER"), currentUser);
         assertEvictedAndReload(2, 1);
         SubscriptionUsageResponse original = cacheService.get(tenantId);
-        assertThrows(IllegalArgumentException.class, () -> invitationService.acceptInvitation(
+        assertThrows(ResponseStatusException.class, () -> invitationService.acceptInvitation(
                 storedInvitations.get(0).getToken(), new AcceptInvitationRequest("Test", "Member", "wrong-password")));
         assertEquals(original, cacheService.get(tenantId));
         verify(memberships, never()).save(any());
@@ -377,6 +378,7 @@ class MembershipCacheIntegrationTests {
         @Bean RoleRepository roles() { return mock(RoleRepository.class); }
         @Bean UserRepository users() { return mock(UserRepository.class); }
         @Bean ProjectRepository projects() { return mock(ProjectRepository.class); }
+        @Bean TaskRepository tasks() { return mock(TaskRepository.class); }
         @Bean SubscriptionLimitService limits() { return mock(SubscriptionLimitService.class); }
         @Bean SubscriptionFeatureService features() { return mock(SubscriptionFeatureService.class); }
         @Bean SubscriptionPlanRepository plans() { return mock(SubscriptionPlanRepository.class); }

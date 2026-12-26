@@ -1,0 +1,14 @@
+{
+  "version": "2.0.0",
+  "command": "python3",
+  "windows": { "command": "py" },
+  "type": "process",
+  "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+  "tasks": [
+    { "label": "1. Set up (once)", "args": ["scripts/dev.py", "setup"], "problemMatcher": [] },
+    { "label": "2. Check everything before a push", "args": ["scripts/dev.py", "check"], "group": { "kind": "test", "isDefault": true }, "problemMatcher": [] },
+    { "label": "Start the app (localhost:3000)", "args": ["scripts/dev.py", "start"], "problemMatcher": [] },
+    { "label": "Start only PostgreSQL, Redis and Kafka", "args": ["scripts/dev.py", "infra"], "problemMatcher": [] },
+    { "label": "Stop the app", "args": ["scripts/dev.py", "stop"], "problemMatcher": [] }
+  ]
+}

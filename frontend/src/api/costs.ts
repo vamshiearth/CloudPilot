@@ -1,3 +1,5 @@
+import { api } from './client'
+
 export type BudgetHealth =
   | 'HEALTHY'
   | 'WATCH'
@@ -60,28 +62,18 @@ export interface CostInsight {
   thresholdValue: number
 }
 
-async function request<T>(token: string, path: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(`/api/costs${path}`, {
-    ...options,
-    headers: {
-      ...(options?.headers || {}),
-      Authorization: `Bearer ${token}`,
-      ...(options?.body ? { 'Content-Type': 'application/json' } : {}),
-    },
-  })
-
-  const data = await response.json().catch(() => null)
-  if (!response.ok) {
-    throw new Error(data?.message || `Cost request failed (${response.status})`)
-  }
-  return data as T
-}
+const request = <T>(token: string, path: string, options?: { method: string; body: unknown }) =>
+  api<T>(token, `/costs${path}`, { ...options, failed: 'The costs could not be loaded.' })
 
 export const getCostSummary = (token: string) =>
   request<CostSummary>(token, '/summary')
 
-export const getDailyCosts = (token: string) =>
-  request<DailyCostSummary[]>(token, '/daily')
+/** The server counts days in UTC, like cloud providers do. */
+export function getDailyCosts(token: string, days = 30) {
+  const today = Date.now()
+  const day = (at: number) => new Date(at).toISOString().slice(0, 10)
+  return request<DailyCostSummary[]>(token, `/daily?start=${day(today - (days - 1) * 86_400_000)}&end=${day(today)}`)
+}
 
 export const getServiceCosts = (token: string) =>
   request<ServiceCostSummary[]>(token, '/services')
@@ -98,5 +90,5 @@ export const getBudget = (token: string) =>
 export const updateBudget = (token: string, monthlyBudget: number) =>
   request<BudgetSummary>(token, '/budget', {
     method: 'PUT',
-    body: JSON.stringify({ monthlyBudget }),
+    body: { monthlyBudget },
   })
