@@ -81,7 +81,7 @@ export default function LandingPage({ onSignIn, onStart }: { onSignIn: () => voi
       </main>
       <footer data-dark>
         <Logo />
-        <p>Built by <a href="https://vamshikasarla.netlify.app">Vamshi Kasarla</a> in Boston</p>
+        <p>Built by <a href="https://vamshiclaude-portfolio.vamshiboston.workers.dev">Vamshi Kasarla</a> in Boston</p>
         <p><a href="https://github.com/vamshiearth/CloudPilot">GitHub</a><a href="https://www.linkedin.com/in/vamshi-kasarla">LinkedIn</a></p>
       </footer>
     </div>
