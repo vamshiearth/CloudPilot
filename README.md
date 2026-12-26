@@ -321,7 +321,7 @@ frontend/       React application
 docker/         PostgreSQL initialization
 k8s/            Kubernetes and observability manifests
 scripts/        Local workload and validation scripts
-terraform/      Planned AWS infrastructure
+terraform/      AWS infrastructure (not running now)
 ```
 
 ## Terraform AWS foundation
