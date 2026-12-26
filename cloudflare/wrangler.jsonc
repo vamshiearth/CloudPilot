@@ -1,0 +1,35 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "cloudpilot",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+
+  // The website. Only the paths below reach the Worker; everything else is a plain file.
+  "assets": {
+    "directory": "../frontend/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+
+  // The Java backend. One instance at most, so a busy day cannot run up the bill.
+  "containers": [
+    {
+      "class_name": "Api",
+      "image": "./Dockerfile",
+      "instance_type": "basic",
+      "max_instances": 1
+    }
+  ],
+  "durable_objects": { "bindings": [{ "name": "API", "class_name": "Api" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Api"] }],
+
+  "vars": {
+    // The deploy workflow fills these in
+    "PUBLIC_URL": "",
+    "DB_HOST": "",
+    "DB_USER": ""
+  }
+}

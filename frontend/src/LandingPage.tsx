@@ -949,8 +949,8 @@ function LandingPage({ onSignIn, onGetStarted }: LandingPageProps) {
               </h2>
               <p>
                 A real workspace is already set up on the live app. Sign in with the demo
-                account and click around — projects, tasks, costs, and all. It runs on free
-                tiers, so the first load can take about a minute while the backend wakes up.
+                account and click around — projects, tasks, costs, and all. The backend sleeps when
+                nobody is using it, so the first load can take about a minute.
               </p>
               <div className="lp-demo-actions">
                 <button className="lp-btn-primary" type="button" onClick={onGetStarted}>
@@ -958,7 +958,7 @@ function LandingPage({ onSignIn, onGetStarted }: LandingPageProps) {
                 </button>
                 <a
                   className="lp-text-action"
-                  href="https://cloudpilot-demo.netlify.app"
+                  href={window.location.origin}
                   target="_blank"
                   rel="noreferrer"
                 >

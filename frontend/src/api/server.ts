@@ -53,4 +53,4 @@ export async function readJson(response: Response) {
 }
 
 export const WAKING_MESSAGE =
-  'Waking up the server. On free hosting this can take a minute or two.'
+  'Waking up the server. After a quiet period this can take a minute or two.'
