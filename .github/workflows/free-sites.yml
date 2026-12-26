@@ -1,8 +1,9 @@
 name: Free sites
 
-# Deploys the free version of all three projects to Cloudflare. The backends are on Render,
+# Deploys the free version of CloudPilot and DealFlow to Cloudflare. The backends are on Render,
 # set up by render.yaml, which deploys them by itself. This lives in one repository so the
-# Cloudflare secrets are only needed once. Run it again after changing a website in any of the three.
+# Cloudflare secrets are only needed once. Run it again after changing the website of either.
+# PR Review Agent is not in here: Cloudflare builds it from its own repository after every push.
 on:
   push:
     branches: [cloudflare]
@@ -24,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        repo: [CloudPilot, DealFlow, pr-review-agent]
+        repo: [CloudPilot, DealFlow]
 
     steps:
       - name: Look for the secrets
@@ -62,5 +63,4 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          APP_WEBHOOK_SECRET: ${{ matrix.repo == 'pr-review-agent' && secrets.APP_WEBHOOK_SECRET || '' }}
         run: cloudflare/deploy-free.sh
