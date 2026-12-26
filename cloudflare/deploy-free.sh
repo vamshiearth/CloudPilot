@@ -20,12 +20,13 @@ subdomain="$(jq -r '.result.subdomain // empty' <<< "$reply")"
 [ -n "$subdomain" ] || stop "Cloudflare gave no workers.dev address: $(jq -c '.errors' <<< "$reply"). Check the token and account ID, and open Workers once in the dashboard."
 address="https://$WORKER_NAME.$subdomain.workers.dev"
 
-# Never replace a Worker that something else made
+# Never replace a Worker that something else made.
+# 10007: there is none. 10222: an empty one, left behind when a first deploy fails.
 reply="$(cloudflare "/workers/scripts/$WORKER_NAME/settings")"
 if [ "$(jq -r .success <<< "$reply")" = true ]; then
   jq -e 'any(.result.bindings[]?; .name == "BACKEND_URL")' <<< "$reply" > /dev/null \
     || stop "Your account already has another Worker called $WORKER_NAME. Choose a new name in wrangler.free.jsonc and db/names.env."
-elif ! jq -e 'any(.errors[]; .code == 10007)' <<< "$reply" > /dev/null; then
+elif ! jq -e 'any(.errors[]; .code == 10007 or .code == 10222)' <<< "$reply" > /dev/null; then
   stop "Cloudflare did not say whether $WORKER_NAME exists: $(jq -c '.errors' <<< "$reply")"
 fi
 

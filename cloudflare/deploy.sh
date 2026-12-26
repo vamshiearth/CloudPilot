@@ -47,7 +47,7 @@ if [ "$(jq -r .success <<< "$reply")" = true ]; then
   else
     stop "Your account already has another Worker called $WORKER_NAME. Choose a new name in wrangler.jsonc and db/names.env."
   fi
-elif jq -e 'any(.errors[]; .code == 10007)' <<< "$reply" > /dev/null; then
+elif jq -e 'any(.errors[]; .code == 10007 or .code == 10222)' <<< "$reply" > /dev/null; then
   first=true
 else
   stop "Cloudflare did not say whether $WORKER_NAME exists: $(jq -c '.errors' <<< "$reply")"
